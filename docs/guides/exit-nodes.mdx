@@ -7,19 +7,19 @@ An exit node is a machine that others use to go out to the Internet, for example
 supported. macOS is in beta, with IPv4 only.
 
 <Steps>
-  <Step title="Offer the machine">
+<Step title="Offer the machine">
 
 ```sh
 sudo relnet set -advertise-exit-node
 ```
 
-  </Step>
-  <Step title="Approve it">
+</Step>
+<Step title="Approve it">
 
 In the panel, go to **Routing → Routes**. Machines with a tag listed in `auto_approvers.exit_node` need no approval.
 
-  </Step>
-  <Step title="Allow it">
+</Step>
+<Step title="Allow it">
 
 Going out needs a rule, even in an `open` network:
 
@@ -27,8 +27,8 @@ Going out needs a rule, even in an `open` network:
 {"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
 ```
 
-  </Step>
-  <Step title="Use it">
+</Step>
+<Step title="Use it">
 
 ```sh
 relnet exit-node list
@@ -37,7 +37,7 @@ sudo relnet set -exit-node exit1
 
 To stop, use `sudo relnet set -exit-node off`.
 
-  </Step>
+</Step>
 </Steps>
 
 ## When the exit node is down

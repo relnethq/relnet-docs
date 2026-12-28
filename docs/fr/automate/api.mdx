@@ -1,0 +1,80 @@
+---
+title: Utiliser l'API
+description: >-
+  Authentification, erreurs, nouvelles tentatives et pagination dans l'API de
+  relnet.
+sidebar:
+  label: API
+---
+Tout ce que font le panneau et la CLI passe par l'API de votre serveur de contrôle. Consultez toutes les opérations dans la
+[référence de l'API](/api).
+
+## Authentification [#authentication]
+
+Créez un jeton dans **Settings → API tokens**, ou avec la CLI :
+
+```sh
+relnet token create -network acme -ttl 30d -description "Deploy jobs"
+```
+
+Envoyez-le dans chaque requête :
+
+```sh
+curl https://relnet.example.com/v1/networks/acme/nodes \
+  -H "Authorization: Bearer $RELNET_API_TOKEN"
+```
+
+Un jeton associé à un réseau peut tout faire dans ce réseau, et rien en dehors. Un jeton sans réseau contrôle tout le
+serveur.
+
+Pour remplacer un jeton sans interrompre ce qui l'utilise, laissez l'ancien fonctionner pendant un moment :
+
+```sh
+relnet token rotate tok_4k2m9q4x1c8v3b5n -grace 1h
+```
+
+## Conventions
+
+- Les heures sont en UTC, comme dans `2026-12-28T17:11:02Z`. Les durées sont du texte : `30m`, `2h`, `7d`.
+- `PATCH` ne modifie que les champs que vous envoyez.
+- Les jetons, les clés et les secrets de webhook n'apparaissent qu'une fois, dans la réponse qui les crée.
+
+## Erreurs [#errors]
+
+Les erreurs sont en JSON, avec un `code` qui ne change pas d'une version à l'autre. Utilisez-le plutôt que le texte :
+
+```json
+{
+  "type": "urn:relnet:error:validation_failed",
+  "status": 422,
+  "code": "validation_failed",
+  "title": "Unprocessable Entity",
+  "detail": "request failed validation",
+  "errors": [{"field": "ports", "message": "between 1 and 64 ports"}]
+}
+```
+
+## Nouvelles tentatives sans risque [#safe-retries]
+
+Envoyez un en-tête `Idempotency-Key` avec chaque `POST`. Si vous répétez la requête avec la même clé et le même corps dans les 24 heures, vous
+recevez de nouveau la première réponse, et rien n'est créé en double.
+
+`503 db_busy` et `429 rate_limited` sont temporaires. Attendez un peu et réessayez.
+
+## Pagination
+
+Les listes acceptent `limit` et `cursor`. La réponse contient `next_cursor`, qui vaut `null` sur la dernière page.
+
+## Attendre des événements [#wait-for-events]
+
+`GET /v1/events` peut attendre qu'il se passe quelque chose :
+
+```sh
+curl "https://relnet.example.com/v1/events?cursor=$CURSOR&wait=30" \
+  -H "Authorization: Bearer $RELNET_API_TOKEN"
+```
+
+La réponse arrive dès qu'il y a un nouvel événement, ou avec une liste vide quand le délai est écoulé. Utilisez le `next_cursor` reçu dans la
+requête suivante. Dans un terminal, `relnet events -f` fait la même chose.
+
+Si votre logiciel peut recevoir des requêtes, utilisez plutôt les [webhooks](/automate/webhooks).

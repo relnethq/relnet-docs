@@ -1,0 +1,68 @@
+---
+title: Solución de problemas
+description: Problemas habituales y dónde mirar primero.
+---
+Empieza por estos tres comandos:
+
+```sh
+relnet status                                                  # on the machine: is it connected, and to whom?
+relnet access check -from node:app1 -to node:db1 -port 5432    # is it allowed?
+journalctl -u relnet -n 50                                     # what does the agent say?
+```
+
+En macOS, el log está en `/var/log/relnet.log`.
+
+## Una máquina no llega a otra [#a-machine-cannot-reach-another]
+
+- **`access check` dice `no_grant`**: ninguna regla lo permite. Fíjate también en el sentido, porque las reglas van en
+  una sola dirección.
+- **Dice `node_disabled`**: vuelve a activar la máquina con `relnet nodes enable`. Si su propietario ya no está en
+  `members`, añádelo primero.
+- **Está permitido, pero no conecta**: comprueba que el servicio escucha en todas las direcciones de la máquina, y no
+  solo en `127.0.0.1`. Revisa también su propio firewall.
+
+## La ruta es siempre `relay` [#the-path-is-always-relay]
+
+Funciona, pero más lento. Comprueba que:
+
+- `3478/udp` está abierto en el servidor de control;
+- la red de la máquina permite UDP hacia Internet;
+- la máquina no usa el backend `kernel`, que solo conecta de forma directa.
+
+Si una máquina tiene una dirección pública, díselo a las demás: abre su puerto UDP 51820 y ejecuta el agente con
+`-endpoint IP:51820`. Algunas redes nunca permiten una ruta directa, y para ellas está el relay.
+
+## Los nombres no funcionan [#names-do-not-work]
+
+- Prueba con el nombre completo, `app1.relnet`. Los nombres cortos están [desactivados por defecto](/guides/dns#short-names-and-tag-names).
+- Prueba con la dirección IP. Si funciona, el problema es solo de DNS.
+- En Linux, comprueba que `systemd-resolved` está en marcha.
+- Si una máquina no tiene permiso para ver un nombre, ese nombre no existe para ella.
+
+## Una ruta no funciona [#a-route-does-not-work]
+
+1. `relnet routes list` debe mostrarla como aprobada y en línea.
+2. Una regla debe permitirla, incluso en una red `open`.
+3. La máquina que se conecta necesita `sudo relnet set -accept-routes`.
+4. La máquina no debe estar conectada a una red con las mismas direcciones.
+
+## Una máquina no se une [#a-machine-does-not-join]
+
+- **La clave no funciona**: ha caducado o ya se ha usado. Crea otra.
+- **"This machine is already in a network"**: ejecuta `sudo relnet down -leave` y repite el comando.
+
+## El certificado no llega [#the-certificate-does-not-arrive]
+
+Busca el motivo en el log:
+
+```sh
+journalctl -u relnet-control | grep acme
+```
+
+El dominio debe apuntar al servidor, y el puerto 80 debe estar abierto a Internet. relnet lo sigue intentando.
+
+## Informar de un problema [#report-a-problem]
+
+Abre una [issue](https://github.com/relnethq/relnet/issues) con la salida de `relnet version` y `relnet status`.
+Quita los nombres y las direcciones que no quieras publicar. Si es un problema de seguridad, consulta
+[Seguridad](/operate/security#report-a-vulnerability).

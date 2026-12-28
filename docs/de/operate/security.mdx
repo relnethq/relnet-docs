@@ -1,0 +1,37 @@
+---
+title: Sicherheit
+description: Was relnet schützt, wem du vertrauen musst und wie du ein Problem meldest.
+---
+## Was relnet tut [#what-relnet-does]
+
+- Jede Maschine erzeugt ihren eigenen privaten Schlüssel, und dieser verlässt sie nie.
+- Der Datenverkehr ist von Maschine zu Maschine verschlüsselt. Das Relay kann ihn nicht lesen.
+- Jede Maschine wendet die Regeln selbst an. Ein abgelaufener Zugriff wird also auch dann geschlossen, wenn der Control-Server ausgefallen ist.
+- Schlüssel wechseln alle 90 Tage, ohne dass Verbindungen abbrechen. Wenn jemand einen alten Schlüssel benutzt, schreibt relnet das Ereignis
+  `node.key_reuse_detected`.
+- Tokens und Schlüssel werden als Hashes gespeichert. Geheimnisse, die relnet wieder lesen muss, werden verschlüsselt gespeichert.
+- Releases sind signiert. Der Installer und die Agents lehnen ein Release mit falscher Signatur ab.
+
+## Wem du vertraust [#what-you-trust]
+
+| Wer | Was möglich ist |
+|---|---|
+| **Der Control-Server** | Maschinen hinzufügen und die Regeln ändern. Er kann weder den Datenverkehr zwischen Maschinen lesen noch sie dazu bringen, ein Programm ohne die Signatur von relnet zu installieren |
+| **Wer die Datenbank und `relnet.key` hat** | Dasselbe wie der Control-Server |
+| **Ein Subnet-Router** | Den Datenverkehr sehen, den er weiterleitet, außer bei HTTPS, SSH oder Ähnlichem |
+| **Ein Exit-Node** | Die Ziele des Internetverkehrs sehen |
+| **Ein Netzwerk hinter einem Router** | Seine Geräte können sich füreinander ausgeben. relnet kann sie nicht unterscheiden |
+| **Dein Identitätsanbieter** | Festlegen, wer jede Person ist und zu welchen Gruppen sie gehört |
+
+## Empfehlungen [#recommendations]
+
+- Verwende die `grants`-Richtlinie.
+- Beschränke, wer auf den Control-Server zugreifen kann, und aktiviere die Zwei-Faktor-Anmeldung für die Admins.
+- Verwende Tokens, die auf ein Netzwerk beschränkt sind und ein Ablaufdatum haben: `relnet token create -network acme -ttl 30d`.
+- Verwende Schlüssel, die nur einmal funktionieren, um Maschinen hinzuzufügen. Wenn du einen wiederverwendbaren brauchst, gib ihm einen Tag mit wenigen Berechtigungen.
+- Sende die Ereignisse mit einem [Webhook](/automate/webhooks) an ein anderes System. relnet bewahrt sie 7 Tage lang auf.
+
+## Eine Sicherheitslücke melden [#report-a-vulnerability]
+
+Öffne kein öffentliches Issue. Gehe im [Repository](https://github.com/relnethq/relnet) zu **Security → Report a
+vulnerability**. Nur das neueste Release bekommt Sicherheitskorrekturen.

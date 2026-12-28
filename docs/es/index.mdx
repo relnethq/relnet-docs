@@ -1,0 +1,54 @@
+---
+title: ¿Qué es relnet?
+description: >-
+  Una red privada autoalojada para tus máquinas, tu equipo y tus agentes de IA,
+  basada en WireGuard.
+sidebar:
+  label: Introducción
+  order: 1
+---
+relnet conecta tus servidores, portátiles y agentes de IA en una red privada que gestionas tú. WireGuard cifra
+y mueve los paquetes. relnet se encarga de todo lo demás: claves, direcciones IP, NAT traversal, DNS, reglas de acceso y
+accesos que caducan solos.
+
+Pones en marcha un servidor de control, instalas un binario en cada máquina y lo gestionas todo desde un panel web, una CLI o una API.
+
+:::note
+relnet está en beta. Puede haber cambios incompatibles entre versiones.
+:::
+
+<CardGroup cols={2}>
+  <Card title="Guía rápida" icon="rocket" href="/quickstart">
+    Instala el servidor de control y conecta dos máquinas.
+  </Card>
+  <Card title="Cómo funciona" icon="network" href="/concepts">
+    Las piezas y lo que ocurre cuando dos máquinas se comunican.
+  </Card>
+  <Card title="Política de acceso" icon="shield" href="/guides/policy">
+    Decide quién llega a qué y pruébalo antes de aplicarlo.
+  </Card>
+  <Card title="Acceso temporal" icon="clock" href="/guides/temporary-access">
+    Dale a un agente de IA un solo puerto durante dos horas.
+  </Card>
+</CardGroup>
+
+## Qué hace [#what-it-does]
+
+- **Conecta máquinas detrás de NAT** sin abrir puertos, de forma directa cuando es posible y a través de un relay integrado cuando no.
+- **Controla el acceso** con etiquetas, grupos, pruebas, historial de versiones y vuelta a versiones anteriores.
+- **Da acceso temporal** que se cierra solo, incluidas las conexiones abiertas.
+- **Pone nombre a cada máquina**: `app1.relnet` funciona desde cualquier punto de la red.
+- **Llega a otras redes** mediante routers de subred y nodos de salida.
+- **Reconoce a las personas**: cuentas locales con invitaciones y roles, o inicio de sesión único (SSO) con cualquier proveedor de OpenID Connect.
+
+## Plataformas y límites [#platforms-and-limits]
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Servidor de control | Sí | Para desarrollo | No |
+| Máquinas | Sí | Sí | Todavía no |
+| Router de subred y nodo de salida | Sí | Beta, solo IPv4 | No |
+
+- Cada servidor de control tiene una sola red.
+- El agente necesita root, porque crea una interfaz de red.
+- Es compatible con `amd64` y `arm64`.

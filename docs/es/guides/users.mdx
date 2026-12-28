@@ -1,0 +1,46 @@
+---
+title: Usuarios y roles
+description: >-
+  Invita a otras personas, elige qué pueden hacer en el panel y protege las
+  cuentas con la verificación en dos pasos.
+---
+## Invita a alguien [#invite-someone]
+
+En **Users**, crea una invitación y envía tú el enlace. relnet no envía correos. El enlace funciona una sola vez y
+dura 7 días, salvo que elijas otro plazo.
+
+Quien lo abra crea una cuenta y puede añadir sus propios ordenadores desde **My machines**.
+
+Tener una cuenta no da acceso a ninguna máquina. En una red con `grants`, añade a la persona a un grupo en la
+[política](/guides/policy):
+
+```jsonc
+"groups": {"group:dev": ["user:ana@example.com"]}
+```
+
+## Roles
+
+| Rol | Qué puede hacer |
+|---|---|
+| **Admin** | Todo |
+| **User** | Ver y gestionar solo sus propias máquinas y accesos |
+| **Custom** | Lo mismo que User, más los permisos que elijas |
+
+Crea roles personalizados en **Users → Roles**. Cada área, como las máquinas, la política, el DNS o las rutas, tiene un
+permiso de lectura y otro de escritura. Los cambios se aplican al momento.
+
+Algunas cosas son solo para administradores, porque permitirían que alguien se diera más permisos a sí mismo: los roles,
+los tokens de API y los cambios en los webhooks.
+
+## Verificación en dos pasos [#two-factor-sign-in]
+
+Cada persona la activa en su nombre → **Account**, con cualquier aplicación de autenticación. relnet también le da diez
+códigos de recuperación para que los guarde en un lugar seguro.
+
+Si pierde ambas cosas, un administrador la restablece desde **Users**. Si se trata de una cuenta de administrador, consulta
+[Recuperar el acceso](/operate/recovery).
+
+## Contraseñas olvidadas [#forgotten-passwords]
+
+Un administrador crea un enlace desde **Users** y se lo envía a la persona. Si ningún administrador puede iniciar sesión, consulta
+[Recuperar el acceso](/operate/recovery).

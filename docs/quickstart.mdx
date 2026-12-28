@@ -17,7 +17,7 @@ You need:
 ## Set it up
 
 <Steps>
-  <Step title="Install the control server">
+<Step title="Install the control server">
 
 On the server, run:
 
@@ -29,8 +29,8 @@ It asks for the domain, gets a certificate from Let's Encrypt and prints a link.
 
 If you use your own reverse proxy or certificate, see [Install the control server](/operate/control-server).
 
-  </Step>
-  <Step title="Create your account and your network">
+</Step>
+<Step title="Create your account and your network">
 
 Open the link. It works once, and creates the first admin account.
 
@@ -39,8 +39,8 @@ Then create the network and choose how it starts:
 - **`grants`**: everything is closed until a rule opens it. Use this one unless you are only trying relnet.
 - **`open`**: every machine reaches every other.
 
-  </Step>
-  <Step title="Add your machines">
+</Step>
+<Step title="Add your machines">
 
 In the panel, go to **Machines** and select **Add machine**. It gives you a command and a one-time key. Run the
 command on the machine and paste the key when it asks:
@@ -51,8 +51,8 @@ curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --nam
 
 Do the same on the second machine, with another key and another name.
 
-  </Step>
-  <Step title="Allow the connection">
+</Step>
+<Step title="Allow the connection">
 
 Skip this step if your network is `open`.
 
@@ -66,8 +66,8 @@ In **Access → Policy**, allow SSH from the second machine, `laptop`, to `app1`
 }
 ```
 
-  </Step>
-  <Step title="Connect">
+</Step>
+<Step title="Connect">
 
 From `laptop`:
 
@@ -79,7 +79,7 @@ ssh app1.relnet
 `relnet status` shows your IP address, the machines you can see, and whether the path to each one is direct or goes
 through the relay.
 
-  </Step>
+</Step>
 </Steps>
 
 ## Next steps

@@ -1,0 +1,91 @@
+---
+title: Maschinen hinzufügen
+description: >-
+  Installiere den Agent auf Linux und macOS, mit einem Key oder ohne Terminal,
+  und ändere seine Optionen später.
+---
+## Über das Panel [#from-the-panel]
+
+Gehe zu **Machines → Add machine** und wähle, was du hinzufügen möchtest:
+
+- **Linux server**: für alles, hinter dem keine Person steht. Du kannst Tags vergeben.
+- **Client device**: ein Mac oder Linux-Computer, den jemand benutzt. Er gehört dieser Person.
+
+Führe den angezeigten Befehl aus und füge den Key ein, wenn du danach gefragt wirst:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
+```
+
+Der Installer prüft die Signatur des Releases, richtet relnet als Dienst ein und startet ihn. Auf macOS braucht diese
+Prüfung OpenSSL 3: `brew install openssl@3`.
+
+## Ohne Terminal [#without-a-terminal]
+
+Für cloud-init, Ansible oder ein Image erstellst du einen Key mit der CLI. Übergib ihn dem Installer in einer Datei, die
+nur root lesen kann:
+
+```sh
+relnet authkey create -tags app -reusable -ttl 7d
+```
+
+```sh
+curl -fsSLo install.sh https://relnet.example.com/install.sh
+sudo sh install.sh --auth-key-file /root/relnet.key --name web1
+```
+
+:::warning
+Schreib den Key nicht in eine Befehlszeile. Andere Benutzer der Maschine können ihn in der Prozessliste sehen, und er
+bleibt im Shell-Verlauf.
+:::
+
+### Optionen eines Keys [#options-of-a-key]
+
+| Option | Was sie bewirkt |
+|---|---|
+| `-tags a,b` | Gibt diese Tags jeder Maschine, die mit dem Key beitritt |
+| `-reusable` | Lässt mehr als eine Maschine beitreten. Ohne diese Option funktioniert der Key nur einmal |
+| `-ephemeral` | Entfernt die Maschine nach 5 Minuten ohne Kontakt. Gut für CI-Runner |
+| `-ttl 7d` | Wie lange der Key funktioniert: standardmäßig 1 Stunde, höchstens 90 Tage |
+| `-node-ttl 30d` | Wie lange die Maschinen, die mit dem Key beitreten, im Netzwerk bleiben |
+
+Wenn du einen Key widerrufst, werden bereits beigetretene Maschinen nicht entfernt.
+
+## Optionen des Agents [#agent-options]
+
+Argumente nach `--` gehen an den Agent. Diese Maschine stellt den anderen das Büronetzwerk bereit:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name office-router -- -advertise-routes 10.20.0.0/24
+```
+
+Später änderst du sie mit `relnet set`. Der Befehl behält die anderen Optionen bei und startet den Dienst neu:
+
+```sh
+sudo relnet set -accept-routes
+```
+
+Alle Optionen siehst du mit `relnet up -h` und `relnet set -h`.
+
+## Maschine prüfen [#check-the-machine]
+
+```sh
+relnet status            # address, peers, and direct or relayed path
+relnet service status    # the service itself
+```
+
+Die Logs findest du unter Linux mit `journalctl -u relnet` und unter macOS in `/var/log/relnet.log`.
+
+## Maschine entfernen [#remove-a-machine]
+
+Verlasse auf der Maschine das Netzwerk und deinstalliere dann:
+
+```sh
+sudo relnet down -leave
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --uninstall
+```
+
+Wenn du die Maschine nicht mehr hast, entferne sie im Panel unter **Machines** oder mit `relnet nodes rm`.
+
+Um eine Maschine aus dem Netzwerk zu nehmen, ohne sie zu löschen, verwende `relnet nodes disable`. Sie behält ihren Namen
+und ihre Adresse, und `relnet nodes enable` holt sie zurück.

@@ -1,0 +1,88 @@
+---
+title: Guía rápida
+description: Instala el servidor de control, añade dos máquinas y conéctalas.
+sidebar:
+  order: 2
+---
+## Antes de empezar [#before-you-start]
+
+Necesitas:
+
+- un servidor Linux con systemd, `amd64` o `arm64`;
+- un dominio que apunte a él, como `relnet.example.com`;
+- los puertos `80/tcp`, `443/tcp` y `3478/udp` abiertos en el servidor;
+- dos máquinas que conectar, con Linux o macOS.
+
+## Ponlo en marcha [#set-it-up]
+
+<Steps>
+<Step title="Instala el servidor de control">
+
+En el servidor, ejecuta:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+Te pide el dominio, obtiene un certificado de Let's Encrypt y muestra un enlace.
+
+Si usas tu propio proxy inverso o certificado, consulta [Instalar el servidor de control](/operate/control-server).
+
+</Step>
+<Step title="Crea tu cuenta y tu red">
+
+Abre el enlace. Funciona una sola vez y crea la primera cuenta de administrador.
+
+Después, crea la red y elige cómo empieza:
+
+- **`grants`**: todo está cerrado hasta que una regla lo abre. Usa esta opción, salvo que solo estés probando relnet.
+- **`open`**: todas las máquinas llegan a todas las demás.
+
+</Step>
+<Step title="Añade tus máquinas">
+
+En el panel, ve a **Machines** y selecciona **Add machine**. Te da un comando y una clave de un solo uso. Ejecuta el
+comando en la máquina y pega la clave cuando te la pida:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
+```
+
+Haz lo mismo en la segunda máquina, con otra clave y otro nombre.
+
+</Step>
+<Step title="Permite la conexión">
+
+Sáltate este paso si tu red es `open`.
+
+En **Access → Policy**, permite SSH desde la segunda máquina, `laptop`, hacia `app1`:
+
+```jsonc
+{
+  "rules": [
+    {"id": "laptop-ssh", "src": ["node:laptop"], "dst": ["node:app1"], "ports": [22]}
+  ]
+}
+```
+
+</Step>
+<Step title="Conéctate">
+
+Desde `laptop`:
+
+```sh
+relnet status
+ssh app1.relnet
+```
+
+`relnet status` muestra tu dirección IP, las máquinas que puedes ver y si la ruta a cada una es directa o pasa
+por el relay.
+
+</Step>
+</Steps>
+
+## Siguientes pasos [#next-steps]
+
+- [Escribe una política](/guides/policy) con etiquetas y grupos en lugar de nombres de máquinas.
+- [Invita a tu equipo](/guides/users).
+- [Haz una copia de seguridad del servidor de control](/operate/backups).

@@ -1,0 +1,46 @@
+---
+title: Benutzer und Rollen
+description: >-
+  Lade Personen ein, lege fest, was sie im Panel tun dürfen, und schütze Konten
+  mit der Zwei-Faktor-Anmeldung.
+---
+## Jemanden einladen [#invite-someone]
+
+Erstelle unter **Users** eine Einladung und verschicke den Link selbst. relnet versendet keine E-Mails. Der Link
+funktioniert einmal und gilt 7 Tage, außer du wählst eine andere Dauer.
+
+Wer ihn öffnet, erstellt ein Konto und kann unter **My machines** eigene Computer hinzufügen.
+
+Ein Konto allein gibt noch keinen Zugriff auf Maschinen. In einem Netzwerk mit `grants` fügst du die Person in der
+[Richtlinie](/guides/policy) zu einer Gruppe hinzu:
+
+```jsonc
+"groups": {"group:dev": ["user:ana@example.com"]}
+```
+
+## Rollen [#roles]
+
+| Rolle | Was sie darf |
+|---|---|
+| **Admin** | Alles |
+| **User** | Nur die eigenen Maschinen und Zugriffe sehen und verwalten |
+| **Custom** | Dasselbe wie User, plus die Berechtigungen, die du auswählst |
+
+Eigene Rollen erstellst du unter **Users → Roles**. Jeder Bereich, zum Beispiel Maschinen, Richtlinie, DNS oder Routen,
+hat eine Lese- und eine Schreibberechtigung. Änderungen gelten sofort.
+
+Manches ist Admins vorbehalten, weil sich sonst jemand selbst mehr Rechte geben könnte: Rollen, API-Tokens und
+Änderungen an Webhooks.
+
+## Zwei-Faktor-Anmeldung [#two-factor-sign-in]
+
+Jede Person aktiviert sie selbst über ihren Namen → **Account**, mit einer beliebigen Authenticator-App. relnet gibt
+ihr außerdem zehn Wiederherstellungscodes, die sie sicher aufbewahren sollte.
+
+Wenn sie beides verliert, setzt ein Admin die Zwei-Faktor-Anmeldung unter **Users** zurück. Für Admin-Konten siehe
+[Zugriff wiederherstellen](/operate/recovery).
+
+## Vergessene Passwörter [#forgotten-passwords]
+
+Ein Admin erstellt unter **Users** einen Link und schickt ihn der Person. Wenn sich kein Admin mehr anmelden kann, siehe
+[Zugriff wiederherstellen](/operate/recovery).

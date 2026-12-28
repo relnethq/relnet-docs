@@ -1,0 +1,78 @@
+---
+title: Die API verwenden
+description: Authentifizierung, Fehler, Wiederholungen und Paginierung in der relnet-API.
+sidebar:
+  label: API
+---
+Alles, was das Panel und die CLI tun, läuft über die API deines Control-Servers. Alle Operationen findest du in der
+[API-Referenz](/api).
+
+## Authentifizierung [#authentication]
+
+Erstelle ein Token unter **Settings → API tokens** oder mit der CLI:
+
+```sh
+relnet token create -network acme -ttl 30d -description "Deploy jobs"
+```
+
+Sende es bei jeder Anfrage mit:
+
+```sh
+curl https://relnet.example.com/v1/networks/acme/nodes \
+  -H "Authorization: Bearer $RELNET_API_TOKEN"
+```
+
+Ein Token mit Netzwerk darf innerhalb dieses Netzwerks alles und außerhalb davon nichts. Ein Token ohne Netzwerk
+steuert den ganzen Server.
+
+Du kannst ein Token ersetzen, ohne das zu unterbrechen, was es verwendet. Lass dazu das alte noch eine Weile gültig:
+
+```sh
+relnet token rotate tok_4k2m9q4x1c8v3b5n -grace 1h
+```
+
+## Konventionen [#conventions]
+
+- Zeiten sind in UTC angegeben, zum Beispiel `2026-12-28T17:11:02Z`. Zeitspannen sind Text: `30m`, `2h`, `7d`.
+- `PATCH` ändert nur die Felder, die du sendest.
+- Tokens, Schlüssel und Webhook-Secrets erscheinen nur einmal, und zwar in der Antwort, die sie erstellt.
+
+## Fehler [#errors]
+
+Fehler sind JSON und enthalten einen `code`, der sich zwischen Versionen nicht ändert. Verwende ihn statt des Textes:
+
+```json
+{
+  "type": "urn:relnet:error:validation_failed",
+  "status": 422,
+  "code": "validation_failed",
+  "title": "Unprocessable Entity",
+  "detail": "request failed validation",
+  "errors": [{"field": "ports", "message": "between 1 and 64 ports"}]
+}
+```
+
+## Sichere Wiederholungen [#safe-retries]
+
+Sende bei jedem `POST` einen `Idempotency-Key` mit. Wenn du die Anfrage innerhalb von 24 Stunden mit demselben Schlüssel
+und demselben Body wiederholst, bekommst du noch einmal die erste Antwort, und nichts wird doppelt erstellt.
+
+`503 db_busy` und `429 rate_limited` sind vorübergehend. Warte kurz und versuche es noch einmal.
+
+## Paginierung [#pagination]
+
+Listen akzeptieren `limit` und `cursor`. Die Antwort enthält `next_cursor`. Auf der letzten Seite ist er `null`.
+
+## Auf Ereignisse warten [#wait-for-events]
+
+`GET /v1/events` kann warten, bis etwas passiert:
+
+```sh
+curl "https://relnet.example.com/v1/events?cursor=$CURSOR&wait=30" \
+  -H "Authorization: Bearer $RELNET_API_TOKEN"
+```
+
+Die Antwort kommt, sobald es ein neues Ereignis gibt, oder mit einer leeren Liste, wenn die Zeit abgelaufen ist.
+Verwende den erhaltenen `next_cursor` in der nächsten Anfrage. Im Terminal macht `relnet events -f` dasselbe.
+
+Wenn deine Software Anfragen empfangen kann, verwende stattdessen [Webhooks](/automate/webhooks).

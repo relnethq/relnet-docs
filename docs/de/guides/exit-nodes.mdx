@@ -1,0 +1,58 @@
+---
+title: Exit-Nodes
+description: Leite den gesamten Internetverkehr einer Maschine über eine andere.
+---
+Ein Exit-Node ist eine Maschine, über die andere ins Internet gehen, zum Beispiel aus einem Hotel-WLAN. Linux wird
+unterstützt. macOS ist in der Beta, nur mit IPv4.
+
+<Steps>
+<Step title="Maschine anbieten">
+
+```sh
+sudo relnet set -advertise-exit-node
+```
+
+</Step>
+<Step title="Freigeben">
+
+Geh im Panel zu **Routing → Routes**. Maschinen mit einem Tag, das in `auto_approvers.exit_node` steht, brauchen keine Freigabe.
+
+</Step>
+<Step title="Erlauben">
+
+Der Weg ins Internet braucht eine Regel, auch in einem `open`-Netzwerk:
+
+```jsonc
+{"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+```
+
+</Step>
+<Step title="Nutzen">
+
+```sh
+relnet exit-node list
+sudo relnet set -exit-node exit1
+```
+
+Zum Beenden nimmst du `sudo relnet set -exit-node off`.
+
+</Step>
+</Steps>
+
+## Wenn der Exit-Node ausfällt [#when-the-exit-node-is-down]
+
+Die Maschine nutzt dann wieder ihre normale Verbindung. Du kannst stattdessen das Internet kappen, damit nichts auf einem anderen Weg hinausgeht:
+
+```sh
+sudo relnet set -exit-node exit1 -exit-node-strict
+```
+
+## DNS und das lokale Netzwerk [#dns-and-the-local-network]
+
+- Auch Namen werden über den Exit-Node aufgelöst. Mit `-exit-node-dns=false` schaltest du das ab.
+- Wer den Exit-Node nutzt, erreicht dessen lokales Netzwerk nicht, außer du startest ihn mit `-exit-node-allow-lan`.
+- Unter Linux laufen Verbindungen, die von außen geöffnet werden, etwa SSH, weiter über die normale Verbindung.
+
+:::warning
+Wer den Exit-Node betreibt, kann die Ziele des Datenverkehrs sehen.
+:::

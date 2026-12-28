@@ -1,0 +1,85 @@
+---
+title: Webhooks
+description: >-
+  Recevez chaque changement du réseau dans votre propre logiciel, avec une
+  signature.
+---
+Un webhook envoie chaque événement du réseau à une adresse de votre choix : une machine qui rejoint le réseau, un accès
+qui expire, une politique qui change.
+
+## En créer un [#create-one]
+
+Dans le panneau, allez dans **Settings → Webhooks**. Ou utilisez la CLI :
+
+```sh
+relnet webhook create -url https://hooks.example.com/relnet -events access.created,access.expired
+```
+
+Sans `-events`, il les reçoit tous. La commande affiche un secret, `whsec_...`, qui n'est montré qu'une seule fois.
+
+Envoyez un événement de test et regardez le résultat :
+
+```sh
+relnet webhook test wh_4x1c8v3b5n7k2m9q
+relnet webhook deliveries wh_4x1c8v3b5n7k2m9q
+```
+
+relnet refuse les adresses privées. Pour en utiliser une dans votre propre réseau, démarrez le serveur de contrôle avec
+`-webhook-allow-private`.
+
+## Ce que vous recevez [#what-you-receive]
+
+Un `POST` pour chaque événement :
+
+```json
+{
+  "id": "evt_2b5n7k2m9q4x1c8v",
+  "seq": 1042,
+  "type": "access.expired",
+  "network_id": "net_zr7a2iy6ykwfonlv",
+  "created_at": "2026-12-28T19:11:02Z",
+  "data": {"id": "acc_9q4x1c8v3b5n7k2m", "subject": "agent:migrations", "target": "tag:db"}
+}
+```
+
+`data` est la ressource telle qu'elle était à ce moment-là, sans les secrets. L'exemple est raccourci.
+
+## Vérifier la signature [#check-the-signature]
+
+Les requêtes suivent [Standard Webhooks](https://www.standardwebhooks.com/), qui propose des bibliothèques pour la
+plupart des langages. Vérifiez toujours la signature avant de faire confiance à un événement :
+
+| En-tête | Contenu |
+|---|---|
+| `webhook-id` | L'ID de l'événement. Il reste le même à chaque nouvelle tentative |
+| `webhook-timestamp` | Le moment de l'envoi de cette tentative, en secondes Unix |
+| `webhook-signature` | `v1,` et la signature en base64 |
+
+La signature est un HMAC-SHA256 de `<webhook-id>.<webhook-timestamp>.<body>`. La clé est la partie du secret qui suit
+`whsec_`, décodée depuis le base64. Il existe un
+[exemple complet en Go](https://github.com/relnethq/relnet/tree/main/examples/webhook-receiver).
+
+## Nouvelles tentatives [#retries]
+
+Répondez avec un code `2xx` dans les 10 secondes. Sinon, relnet réessaie après 5 secondes, 30 secondes, 2 minutes,
+10 minutes, 30 minutes, puis toutes les heures.
+
+- Les événements arrivent dans l'ordre : les suivants attendent donc celui qui a échoué.
+- Un événement peut arriver deux fois. Utilisez `webhook-id` pour ignorer le second.
+- Après 24 heures d'échecs, le webhook est désactivé. Quand vous le réactivez, il reprend à partir de l'événement qui a
+  échoué.
+
+## Événements courants [#common-events]
+
+| Événement | Quand |
+|---|---|
+| `node.registered`, `node.removed` | Une machine rejoint ou quitte le réseau |
+| `node.disabled`, `node.enabled` | Une machine est retirée du réseau, ou y revient |
+| `node.key_reuse_detected` | Quelqu'un a utilisé une ancienne clé, peut-être volée |
+| `node.update_failed` | Une mise à jour a échoué |
+| `node.routes_changed` | Les routes d'une machine ont changé |
+| `access.created`, `access.revoked`, `access.expired` | Un accès temporaire commence ou se termine |
+| `acl.updated` | La politique a changé |
+
+Les événements qui concernent tout le serveur, comme ceux des utilisateurs et des rôles, ne sont pas envoyés aux
+webhooks. Consultez-les avec `relnet events`.

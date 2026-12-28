@@ -1,0 +1,54 @@
+---
+title: DNS
+description: Nombres para tus máquinas y servicios, y los dominios de tu empresa.
+---
+Cada máquina tiene un nombre: `app1` es `app1.relnet` desde cualquier punto de la red. relnet solo responde por su
+propio dominio, así que el resto de tu DNS se queda como está.
+
+Una máquina solo puede consultar los nombres de las máquinas que tiene permiso para ver.
+
+## Alias [#aliases]
+
+Dale a un servicio su propio nombre y muévelo a otra máquina sin cambiar sus clientes:
+
+```sh
+relnet dns set postgres node:db1     # postgres.relnet
+relnet dns rm postgres
+```
+
+También los tienes en **Routing → DNS**, en el panel.
+
+## Nombres cortos y nombres de etiquetas [#short-names-and-tag-names]
+
+```sh
+relnet dns set -search on       # app1 works without .relnet
+relnet dns set -tag-names on    # db.tag.relnet answers with the machines of tag:db
+```
+
+## Cambiar el dominio [#change-the-domain]
+
+```sh
+relnet dns set -domain internal
+```
+
+El dominio antiguo sigue respondiendo durante 30 días.
+
+## Los dominios de tu empresa [#your-companys-domains]
+
+Si la oficina tiene su propio servidor DNS detrás de un [router de subred](/guides/subnet-routers), envíale los
+nombres de su dominio:
+
+```sh
+relnet dns upstream add corp.example.com 10.20.0.53
+```
+
+Funciona para las máquinas a las que una regla permite llegar a `10.20.0.53` en el puerto 53.
+
+## Desactivarlo en una máquina [#turn-it-off-on-one-machine]
+
+```sh
+sudo relnet set -dns off
+```
+
+En Linux, relnet configura el DNS del sistema mediante `systemd-resolved`. Sin él, los nombres no funcionan en el
+sistema, pero las direcciones sí.

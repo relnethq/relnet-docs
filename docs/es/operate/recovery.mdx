@@ -1,0 +1,41 @@
+---
+title: Recuperar el acceso
+description: >-
+  Vuelve a entrar si pierdes una contraseña, el segundo factor, el enlace de
+  configuración o el token de administrador.
+---
+Estos comandos se ejecutan en el servidor, con el usuario `relnet`, tanto si el servidor de control está en marcha como si no. Cualquiera que tenga root
+en el servidor puede usarlos, así que protégelo.
+
+## Enlace de configuración [#setup-link]
+
+Si no creaste la primera cuenta a tiempo, genera un enlace nuevo:
+
+```sh
+sudo -u relnet relnet control setup-url -db /var/lib/relnet-control/relnet.db -public-url https://relnet.example.com
+```
+
+## Contraseña [#password]
+
+```sh
+sudo -u relnet relnet control reset-password -db /var/lib/relnet-control/relnet.db you@example.com
+```
+
+Muestra una contraseña nueva una sola vez y cierra las sesiones de esa cuenta.
+
+## Inicio de sesión en dos pasos [#two-factor-sign-in]
+
+```sh
+sudo -u relnet relnet control reset-2fa -db /var/lib/relnet-control/relnet.db you@example.com
+```
+
+## Token de administrador [#admin-token]
+
+```sh
+sudo -u relnet relnet control reset-admin-token -db /var/lib/relnet-control/relnet.db
+```
+
+Crea un token nuevo y lo muestra una sola vez. **Todos los demás tokens de administrador del servidor dejan de funcionar.** Los tokens de una
+red y los de `relnet login` no cambian.
+
+Si `sudo` no encuentra `relnet`, usa `/usr/local/bin/relnet`.

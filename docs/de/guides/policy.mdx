@@ -1,0 +1,124 @@
+---
+title: Zugriffsrichtlinie
+description: >-
+  Schreibe die Regeln, die festlegen, wer was erreicht, teste sie und wende sie
+  über das Panel, die CLI oder die CI an.
+---
+Die Richtlinie ist ein einziges Dokument mit den dauerhaften Regeln des Netzwerks. Regeln erlauben nur: **Was keine
+Regel erlaubt, ist gesperrt**. Für eine Berechtigung, die von selbst enden soll, nutze
+[temporären Zugriff](/guides/temporary-access).
+
+:::note
+Regeln gelten in Netzwerken mit der Richtlinie `grants`. In einem `open`-Netzwerk erreichen sich die Maschinen ohnehin
+gegenseitig, daher haben die Regeln zwischen ihnen keine Wirkung. Wechsle mit
+`relnet network set-policy <name> grants`.
+:::
+
+## Ein vollständiges Beispiel [#a-complete-example]
+
+```jsonc policy.jsonc
+{
+  "groups":     {"group:dev": ["user:dev1@example.com", "user:dev2@example.com"]},
+  "members":    ["group:dev"],
+  "tag_owners": {"tag:app": [], "tag:db": [], "tag:ci": [], "tag:router": [], "tag:exit": []},
+  "hosts":      {"host:printer": "10.20.0.7/32"},
+
+  // Routes these machines may offer without an admin approving them
+  "auto_approvers": {"routes": {"10.20.0.0/24": ["tag:router"]}, "exit_node": ["tag:exit"]},
+
+  "rules": [
+    {"id": "dev-app",      "src": ["group:dev"], "dst": ["tag:app"],            "ports": [22, 443]},
+    {"id": "app-db",       "src": ["tag:app"],   "dst": ["tag:db"],             "ports": [5432]},
+    {"id": "ci-deploy",    "src": ["tag:ci"],    "dst": ["tag:app"],            "ports": [22]},
+    {"id": "dev-printer",  "src": ["group:dev"], "dst": ["host:printer"],       "ports": [631]},
+    {"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+  ],
+
+  // If one of these fails, the change is rejected
+  "tests": [
+    {"from": "tag:app", "to": "tag:db", "port": 5432, "expect": "allow"},
+    {"from": "tag:ci",  "to": "tag:db", "port": 5432, "expect": "deny"}
+  ]
+}
+```
+
+## Abschnitte [#sections]
+
+| Abschnitt | Was er enthält |
+|---|---|
+| `groups` | Namen für Personengruppen. Eine Gruppe kann keine andere Gruppe enthalten. |
+| `members` | Wer eigene Maschinen per [Single Sign-on (SSO)](/guides/sso) hinzufügen darf. |
+| `tag_owners` | Welche Tags es gibt und wer sie jeweils einer Maschine geben darf, die er per Single Sign-on (SSO) hinzufügt. |
+| `hosts` | Namen für Adressen hinter einem [Subnet-Router](/guides/subnet-routers). |
+| `auto_approvers` | Tags, deren Maschinen ohne Freigabe Routen anbieten oder Exit-Nodes sein dürfen. |
+| `rules` | Was erlaubt ist. |
+| `tests` | Was zutreffen muss, damit die Richtlinie gespeichert wird. |
+
+## Regeln [#rules]
+
+Mit einer Regel darf `src` über bestimmte Ports Verbindungen zu `dst` öffnen, per TCP und UDP. Sie gilt nur in eine
+Richtung: Die andere Seite kann antworten, aber keine Verbindung starten.
+
+Verwende entweder `ports` mit einer Liste von Nummern oder `"all_ports": true`. Gib jeder Regel eine `id`, denn diesen
+Namen siehst du, wenn du einen Zugriff prüfst.
+
+| Selektor | Trifft zu auf | `src` | `dst` |
+|---|---|---|---|
+| `*` | Jede reguläre Maschine | Ja | Ja |
+| `tag:db` | Maschinen mit diesem Tag | Ja | Ja |
+| `node:app1` | Eine einzelne Maschine | Ja | Ja |
+| `user:ana@example.com` | Die Maschinen dieser Person, die keine Tags haben | Ja | Ja |
+| `group:dev` | Die Maschinen der Gruppenmitglieder, die keine Tags haben | Ja | Nein |
+| `host:printer` | Eine Adresse hinter einem Subnet-Router | [Von einem Büro aus](/guides/site-to-site) | Ja |
+| `10.20.0.0/24` | Ein Netzwerk hinter einem Subnet-Router | [Von einem Büro aus](/guides/site-to-site) | Ja |
+| `autogroup:internet` | Das Internet, über einen Exit-Node | Nein | Ja |
+
+Eine Maschine mit einem Tag zählt nicht mehr als Maschine ihres Besitzers. Ein Server, den Ana mit `tag:db` hinzugefügt
+hat, bekommt Anas Berechtigungen nicht.
+
+## Eine Änderung anwenden [#apply-a-change]
+
+Im Panel zeigt dir **Access → Policy** vor dem Speichern, wer Zugriff bekommt oder verliert.
+
+Mit der CLI [meldest du dich zuerst an](/reference/cli#sign-in), dann:
+
+```sh
+relnet acl validate -f policy.jsonc    # runs the tests and shows what changes
+relnet acl set -f policy.jsonc
+```
+
+Wenn du Personen aus `members` entfernst, werden auch ihre Maschinen deaktiviert. `validate` listet sie auf, und `set`
+fragt vorher nach.
+
+## Einen Zugriff prüfen [#check-an-access]
+
+```sh
+relnet access check -from node:app1 -to node:db1 -port 5432
+```
+
+Der Befehl nennt dir den Grund und endet mit 0, wenn die Verbindung erlaubt ist, und mit 1, wenn sie verweigert wird.
+
+## Zu einer früheren Version zurückkehren [#go-back-to-an-earlier-version]
+
+Jede Änderung erzeugt eine neue Version:
+
+```sh
+relnet acl versions
+relnet acl rollback 3
+```
+
+## Die Richtlinie in Git verwalten [#keep-the-policy-in-git]
+
+Erstelle unter **Settings → API tokens** ein API-Token und speichere es als Secret in deiner CI. Validiere bei jedem
+Pull Request und wende die Richtlinie auf dem Main-Branch an:
+
+```sh
+export RELNET_API=https://relnet.example.com
+export RELNET_API_TOKEN="$RELNET_TOKEN"     # your CI secret
+
+relnet acl validate -f policy.jsonc         # on pull requests
+relnet acl set -f policy.jsonc -yes         # on the main branch
+```
+
+`-yes` ist nötig, weil es kein Terminal für die Rückfrage gibt. Damit stimmst du auch zu, dass die Maschinen von Personen
+deaktiviert werden, die keine Mitglieder mehr sind. Prüfe deshalb die Ausgabe von `validate`, bevor du mergst.

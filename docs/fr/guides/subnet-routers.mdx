@@ -1,0 +1,80 @@
+---
+title: Routeurs de sous-réseau
+description: >-
+  Accédez aux imprimantes, aux bases de données et aux autres appareils qui ne
+  peuvent pas exécuter relnet.
+---
+Un routeur de sous-réseau est une machine du réseau qui donne aux autres l'accès à un réseau voisin, comme le LAN
+d'un bureau ou un VPC. Linux est pris en charge. macOS est en bêta, avec IPv4 uniquement.
+
+<Steps>
+<Step title="Proposer le réseau">
+
+Sur une machine qui n'est pas encore dans relnet, ajoutez l'option à la commande d'installation :
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name office-router -- -advertise-routes 10.20.0.0/24
+```
+
+Sur une machine qui y est déjà :
+
+```sh
+sudo relnet set -advertise-routes 10.20.0.0/24
+```
+
+</Step>
+<Step title="Approuver">
+
+Dans le panneau, allez dans **Routing → Routes**. Ou utilisez la CLI :
+
+```sh
+relnet routes approve office-router 10.20.0.0/24
+```
+
+Vous pouvez éviter cette étape pour les machines qui ont un tag, avec `auto_approvers` dans la [politique](/guides/policy).
+
+</Step>
+<Step title="Autoriser">
+
+Une route a besoin d'une règle, même dans un réseau `open`. Nommez l'appareil dans `hosts` et utilisez-le dans une règle :
+
+```jsonc
+"hosts": {"host:printer": "10.20.0.7/32"},
+"rules": [
+  {"id": "dev-printer", "src": ["group:dev"], "dst": ["host:printer"], "ports": [631]}
+]
+```
+
+</Step>
+<Step title="Utiliser">
+
+Sur chaque machine qui a besoin du réseau :
+
+```sh
+sudo relnet set -accept-routes
+```
+
+relnet ne remplace jamais un réseau auquel la machine est déjà connectée.
+
+</Step>
+</Steps>
+
+## Deux routeurs pour le même réseau [#two-routers-for-the-same-network]
+
+Proposez le même préfixe depuis deux machines et approuvez les deux. L'une d'elles le dessert, et l'autre prend le
+relais quand la première ne répond plus. `relnet routes list` indique laquelle est utilisée.
+
+## Ce que voient les appareils [#what-the-devices-see]
+
+Par défaut, les appareils voient l'adresse du routeur. Ils n'ont donc besoin d'aucune modification.
+
+Sous Linux, `-snat-subnet-routes=false` conserve l'adresse réelle de la machine qui se connecte. Le réseau a alors besoin d'une
+route pour `100.64.0.0/10` qui repasse par le routeur. Vérifiez-la depuis le routeur :
+
+```sh
+sudo relnet routes check-return 10.20.0.7
+```
+
+:::warning
+Le routeur voit le trafic qu'il transmet. Utilisez HTTPS ou SSH si son propriétaire ne doit pas le voir.
+:::

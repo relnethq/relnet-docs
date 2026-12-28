@@ -1,0 +1,58 @@
+---
+title: Nœuds de sortie
+description: Faites passer tout le trafic Internet d'une machine par une autre.
+---
+Un nœud de sortie est une machine que d'autres utilisent pour accéder à Internet, par exemple depuis le Wi-Fi d'un hôtel. Linux est
+pris en charge. macOS est en bêta, avec IPv4 uniquement.
+
+<Steps>
+<Step title="Proposer la machine">
+
+```sh
+sudo relnet set -advertise-exit-node
+```
+
+</Step>
+<Step title="Approuver">
+
+Dans le panel, allez dans **Routing → Routes**. Les machines qui ont un tag listé dans `auto_approvers.exit_node` n'ont pas besoin d'approbation.
+
+</Step>
+<Step title="Autoriser">
+
+Pour sortir vers Internet, il faut une règle, même dans un réseau `open` :
+
+```jsonc
+{"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+```
+
+</Step>
+<Step title="Utiliser">
+
+```sh
+relnet exit-node list
+sudo relnet set -exit-node exit1
+```
+
+Pour arrêter, utilisez `sudo relnet set -exit-node off`.
+
+</Step>
+</Steps>
+
+## Quand le nœud de sortie est hors service [#when-the-exit-node-is-down]
+
+La machine revient à sa connexion normale. Pour couper plutôt l'accès à Internet, afin que rien ne sorte par un autre chemin :
+
+```sh
+sudo relnet set -exit-node exit1 -exit-node-strict
+```
+
+## DNS et réseau local [#dns-and-the-local-network]
+
+- Les noms sont aussi résolus via le nœud de sortie. Pour désactiver ce comportement, utilisez `-exit-node-dns=false`.
+- Les personnes qui utilisent le nœud de sortie ne peuvent pas accéder à son réseau local, sauf si vous le démarrez avec `-exit-node-allow-lan`.
+- Sous Linux, les connexions ouvertes depuis l'extérieur, comme SSH, continuent d'utiliser la connexion normale.
+
+:::warning
+La personne qui gère le nœud de sortie peut voir les destinations du trafic.
+:::

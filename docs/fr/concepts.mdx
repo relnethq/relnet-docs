@@ -1,0 +1,70 @@
+---
+title: Comment ça marche
+description: >-
+  Les éléments d'un réseau relnet, et ce qui se passe quand deux machines
+  communiquent.
+sidebar:
+  order: 3
+---
+Une entreprise fictive, **acme**, a quelques serveurs cloud, un bureau et des personnes qui travaillent à distance :
+
+```mermaid
+flowchart TB
+    control["relnet control<br/>panel, API, règles, relais"]
+    subgraph network["Réseau privé d'acme"]
+        laptop["Portable<br/>group:dev"]
+        app["app1<br/>tag:app"]
+        db[("db1<br/>tag:db")]
+        agent["Agent IA<br/>agent:migrations"]
+        router["office-router<br/>routeur de sous-réseau"]
+    end
+    printer["Imprimante du bureau<br/>sans relnet"]
+    control -.->|"clés, pairs et règles"| network
+    laptop -->|"22, 443"| app
+    app -->|"5432"| db
+    agent -->|"5432, pendant 2 heures"| db
+    laptop -->|"631"| router
+    router --> printer
+```
+
+Les lignes pleines sont les connexions que la politique autorise. La ligne pointillée représente le serveur de contrôle,
+qui indique à chaque machine avec qui elle peut communiquer.
+
+## Les éléments [#the-pieces]
+
+| Élément | Ce que c'est |
+|---|---|
+| **Serveur de contrôle** | Un par installation : panel web, API, règles et relais. |
+| **Nœud** | Une machine qui exécute l'agent, avec sa propre adresse IP privée et son nom DNS. |
+| **Tag** | Une étiquette pour les machines qui font le même travail, comme `tag:db`. |
+| **Politique** | Les règles permanentes : qui accède à quoi, et sur quels ports. |
+| **Accès temporaire** | Une autorisation qui expire d'elle-même. |
+| **Routeur de sous-réseau** | Un nœud qui donne accès à un réseau où relnet n'est pas installé. |
+| **Nœud de sortie** | Un nœud que les autres peuvent utiliser pour sortir vers Internet. |
+
+## Quand une machine rejoint le réseau [#when-a-machine-joins]
+
+1. La machine crée sa propre clé privée. La clé ne la quitte jamais.
+2. Elle s'enregistre avec une clé d'authentification à usage unique, ou une personne se connecte.
+3. Le serveur de contrôle lui donne une adresse IP dans `100.64.0.0/10`, un nom et la liste des machines avec lesquelles elle peut communiquer.
+
+La liste change en même temps que les règles, et chaque machine reçoit aussitôt la nouvelle.
+
+## Quand deux machines communiquent [#when-two-machines-talk]
+
+Le trafic va directement d'une machine à l'autre chaque fois que c'est possible. Il ne passe pas par le serveur de contrôle.
+
+Quand les deux extrémités sont derrière un NAT, elles commencent par le relais du serveur de contrôle, puis passent à un
+chemin direct si l'un d'eux s'ouvre. Sinon, elles restent sur le relais. Le trafic reste chiffré de bout en bout : le
+relais ne peut donc pas le lire.
+
+## Qui applique les règles [#who-enforces-the-rules]
+
+Le serveur de contrôle décide, et **chaque machine applique les règles à ce qu'elle reçoit**. Un accès expiré se ferme à
+l'heure prévue, même si le serveur de contrôle est en panne.
+
+Si le serveur de contrôle s'arrête, les machines qui communiquent déjà directement continuent de le faire. Vous ne pouvez
+pas ajouter de machines, modifier les règles ni utiliser le relais tant qu'il n'est pas rétabli.
+
+Les règles vont dans un seul sens. Si `app1` peut ouvrir des connexions vers `db1`, `db1` peut répondre, mais ne peut pas
+ouvrir de connexions vers `app1`.

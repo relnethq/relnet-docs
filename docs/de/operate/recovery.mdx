@@ -1,0 +1,41 @@
+---
+title: Zugang wiederherstellen
+description: >-
+  So kommst du wieder rein, wenn dir ein Passwort, der zweite Faktor, der
+  Einrichtungslink oder das Admin-Token fehlt.
+---
+Diese Befehle führst du auf dem Server als Benutzer `relnet` aus, egal ob der Control-Server läuft oder nicht. Wer
+Root-Zugriff auf den Server hat, kann sie nutzen. Schütze ihn also gut.
+
+## Einrichtungslink [#setup-link]
+
+Wenn du das erste Konto nicht rechtzeitig erstellt hast, lass dir einen neuen Link ausgeben:
+
+```sh
+sudo -u relnet relnet control setup-url -db /var/lib/relnet-control/relnet.db -public-url https://relnet.example.com
+```
+
+## Passwort [#password]
+
+```sh
+sudo -u relnet relnet control reset-password -db /var/lib/relnet-control/relnet.db you@example.com
+```
+
+Der Befehl zeigt einmalig ein neues Passwort an und beendet alle Sitzungen dieses Kontos.
+
+## Zwei-Faktor-Anmeldung [#two-factor-sign-in]
+
+```sh
+sudo -u relnet relnet control reset-2fa -db /var/lib/relnet-control/relnet.db you@example.com
+```
+
+## Admin-Token
+
+```sh
+sudo -u relnet relnet control reset-admin-token -db /var/lib/relnet-control/relnet.db
+```
+
+Der Befehl erstellt ein neues Token und zeigt es einmalig an. **Alle anderen Admin-Tokens des Servers funktionieren dann
+nicht mehr.** Die Tokens eines Netzwerks und die von `relnet login` ändern sich nicht.
+
+Wenn `sudo` den Befehl `relnet` nicht findet, nimm `/usr/local/bin/relnet`.

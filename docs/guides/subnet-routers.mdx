@@ -7,7 +7,7 @@ A subnet router is a machine in the network that gives the others access to a ne
 LAN or a VPC. Linux is supported. macOS is in beta, with IPv4 only.
 
 <Steps>
-  <Step title="Offer the network">
+<Step title="Offer the network">
 
 On a machine that is not in relnet yet, add the option to the install command:
 
@@ -21,8 +21,8 @@ On one that already is:
 sudo relnet set -advertise-routes 10.20.0.0/24
 ```
 
-  </Step>
-  <Step title="Approve it">
+</Step>
+<Step title="Approve it">
 
 In the panel, go to **Routing → Routes**. Or use the CLI:
 
@@ -32,8 +32,8 @@ relnet routes approve office-router 10.20.0.0/24
 
 You can skip this step for machines with a tag, with `auto_approvers` in the [policy](/guides/policy).
 
-  </Step>
-  <Step title="Allow it">
+</Step>
+<Step title="Allow it">
 
 A route needs a rule, even in an `open` network. Name the device in `hosts` and use it in a rule:
 
@@ -44,8 +44,8 @@ A route needs a rule, even in an `open` network. Name the device in `hosts` and 
 ]
 ```
 
-  </Step>
-  <Step title="Use it">
+</Step>
+<Step title="Use it">
 
 On each machine that needs the network:
 
@@ -55,7 +55,7 @@ sudo relnet set -accept-routes
 
 relnet never replaces a network the machine is already connected to.
 
-  </Step>
+</Step>
 </Steps>
 
 ## Two routers for the same network

@@ -1,0 +1,78 @@
+---
+title: Temporärer Zugriff
+description: >-
+  Gib einer Person, einer Maschine oder einem KI-Agenten für begrenzte Zeit
+  Zugriff auf genau eine Sache.
+---
+Ein temporärer Zugriff öffnet einige Ports von einem Subjekt zu einem Ziel und schließt sich von selbst. Wenn er endet,
+werden auch offene Verbindungen getrennt.
+
+## Für einen KI-Agenten oder einen Job [#for-an-ai-agent-or-a-job]
+
+Den Namen der Identität legst du selbst fest, als `agent:` oder `service:` plus Name:
+
+```sh
+relnet access create -subject agent:migrations -target tag:db -ports 5432 -ttl 2h
+```
+
+Der Befehl gibt einen **Join-Key** aus. Er wird nur einmal angezeigt und funktioniert nur einmal. Gib ihn der Maschine
+oder dem Container, in dem der Agent läuft:
+
+```sh
+sudo relnet up -control https://relnet.example.com -authkey-file /run/secrets/relnet-key -backend userspace
+```
+
+Diese Maschine:
+
+- sieht nur das Ziel, und nur auf diesen Ports;
+- bekommt nichts aus der Zugriffsrichtlinie, nicht einmal aus einer Regel mit `*`;
+- wird aus dem Netzwerk entfernt, wenn die Zeit abgelaufen ist.
+
+`relnet up` braucht root und bleibt im Vordergrund. In einem Container braucht es außerdem `/dev/net/tun` und die
+Capability `NET_ADMIN`.
+
+## Für Maschinen oder Personen, die schon im Netzwerk sind [#for-machines-or-people-already-in-the-network]
+
+```sh
+relnet access create -subject user:ana@example.com -target node:db1 -ports 5432 -ttl 1h -description "Incident 42"
+```
+
+Hier gibt es keinen Join-Key, denn die Maschinen sind schon im Netzwerk. Der Zugriff einer Person gilt für ihre
+Maschinen ohne Tags.
+
+:::note
+In einem `open`-Netzwerk hat das keine Wirkung, weil sich diese Maschinen dort ohnehin schon erreichen.
+:::
+
+## Optionen [#options]
+
+| Option | Werte |
+|---|---|
+| `-subject` | `agent:<name>`, `service:<name>`, `node:<name>`, `tag:<tag>` oder `user:<email>` |
+| `-target` | `node:<name>`, `tag:<tag>`, `host:<name>` oder `cidr:<prefix>` |
+| `-ports` | 1 bis 64 Ports, durch Kommas getrennt. TCP und UDP |
+| `-ttl` | Wie lange der Zugriff gilt: standardmäßig 1 Stunde, höchstens 90 Tage |
+
+## Zugriffe ansehen und beenden [#see-and-end-accesses]
+
+```sh
+relnet access list -status active
+relnet access revoke acc_9q4x1c8v3b5n7k2m
+```
+
+Du findest sie auch im Panel unter **Access → Temporary access**.
+
+## Aus deiner eigenen Software [#from-your-own-software]
+
+Denselben Aufruf gibt es auch in der API. So kann deine Software Zugriff anfordern, wenn ein Job startet:
+
+```sh
+curl -X POST https://relnet.example.com/v1/networks/acme/access \
+  -H "Authorization: Bearer $RELNET_API_TOKEN" \
+  -H "Idempotency-Key: job-1842" \
+  -H "Content-Type: application/json" \
+  -d '{"subject": "agent:migrations", "target": "tag:db", "ports": [5432], "ttl": "2h"}'
+```
+
+Die Antwort enthält den `join_key` und die `address`, zu der du dich verbindest. Widerrufe den Zugriff, wenn der Job
+endet, statt zu warten, bis die Zeit abläuft. Siehe [Die API verwenden](/automate/api).

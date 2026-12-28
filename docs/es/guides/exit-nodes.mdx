@@ -1,0 +1,58 @@
+---
+title: Nodos de salida
+description: Envía todo el tráfico de Internet de una máquina a través de otra.
+---
+Un nodo de salida es una máquina que otras usan para salir a Internet, por ejemplo desde la Wi-Fi de un hotel. Linux es
+compatible. macOS está en beta, solo con IPv4.
+
+<Steps>
+<Step title="Ofrece la máquina">
+
+```sh
+sudo relnet set -advertise-exit-node
+```
+
+</Step>
+<Step title="Apruébalo">
+
+En el panel, ve a **Routing → Routes**. Las máquinas con una etiqueta incluida en `auto_approvers.exit_node` no necesitan aprobación.
+
+</Step>
+<Step title="Permítelo">
+
+Para salir a Internet hace falta una regla, incluso en una red `open`:
+
+```jsonc
+{"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+```
+
+</Step>
+<Step title="Úsalo">
+
+```sh
+relnet exit-node list
+sudo relnet set -exit-node exit1
+```
+
+Para dejar de usarlo, ejecuta `sudo relnet set -exit-node off`.
+
+</Step>
+</Steps>
+
+## Cuando el nodo de salida no está disponible [#when-the-exit-node-is-down]
+
+La máquina vuelve a su conexión normal. Si prefieres cortar Internet, para que nada salga por otro camino:
+
+```sh
+sudo relnet set -exit-node exit1 -exit-node-strict
+```
+
+## DNS y la red local [#dns-and-the-local-network]
+
+- Los nombres también se resuelven a través del nodo de salida. Desactívalo con `-exit-node-dns=false`.
+- Quienes usan el nodo de salida no pueden acceder a su red local, salvo que lo inicies con `-exit-node-allow-lan`.
+- En Linux, las conexiones abiertas desde fuera, como SSH, siguen usando la conexión normal.
+
+:::warning
+Quien gestiona el nodo de salida puede ver los destinos del tráfico.
+:::

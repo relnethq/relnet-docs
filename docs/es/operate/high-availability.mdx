@@ -1,0 +1,101 @@
+---
+title: Alta disponibilidad
+description: >-
+  Ejecuta varios servidores de control sobre una base de datos PostgreSQL,
+  detrás de un balanceador de carga.
+---
+Un servidor de control con SQLite basta para la mayoría de las redes, porque las máquinas con conexión directa no
+dependen de él. Usa varios si no puedes permitirte que se caigan el panel, la API o el relay.
+
+```mermaid
+flowchart TB
+    clients["Agents, CLI, browsers"] --> lb["Load balancer"]
+    lb --> a["relnet control A"]
+    lb --> b["relnet control B"]
+    a <-->|"relay link"| b
+    a --> pg[("PostgreSQL")]
+    b --> pg
+```
+
+Todos los servidores responden peticiones. Uno de ellos es el líder y hace el trabajo periódico. Si falla, otro toma el
+relevo en unos 10 segundos.
+
+## Inicia cada servidor [#start-each-server]
+
+```sh
+relnet control -listen 10.0.0.11:7070 \
+  -db 'postgres://relnet@db.internal/relnet' -db-password-file /etc/relnet/pg-password \
+  -secret-key-file /etc/relnet/relnet.key \
+  -instance-id ctl-a -cluster-url http://10.0.0.11:7070 \
+  -stun-advertise relnet.example.com:3478 \
+  -public-url https://relnet.example.com -trusted-proxy 10.0.0.5
+```
+
+| Opción | Valor |
+|---|---|
+| `-secret-key-file` | **El mismo archivo en todos los servidores.** Cópialo; con PostgreSQL no se crea automáticamente |
+| `-instance-id` | Un nombre distinto para cada servidor |
+| `-cluster-url` | Cómo llegan los demás servidores a este. `http://` sin cifrar solo funciona con direcciones privadas |
+| `-stun-advertise` | El mismo en todos los servidores |
+| `-trusted-proxy` | La dirección del balanceador de carga |
+
+relnet no acepta la contraseña en la dirección de la base de datos. Si esa dirección no es local, la conexión usa
+TLS salvo que definas `sslmode`. Usa `sslmode=verify-full` para comprobar también el certificado.
+
+Mantén los relojes sincronizados con NTP y permite 16 conexiones a la base de datos por servidor.
+
+## Balanceador de carga [#load-balancer]
+
+- Usa `GET /healthz` como comprobación de estado y espera un 200.
+- Permite peticiones de 60 segundos y conexiones WebSocket que duren horas.
+- No hacen falta sesiones persistentes.
+- `3478/udp` va aparte: un registro DNS con las direcciones de todos los servidores, o un balanceador de carga UDP.
+
+```txt haproxy.cfg
+defaults
+  mode http
+  timeout connect 2s
+  timeout client 120s
+  timeout server 120s
+  timeout tunnel 1h
+  option redispatch
+
+frontend api
+  bind :443 ssl crt /etc/haproxy/relnet.pem
+  option forwardfor
+  default_backend controls
+
+backend controls
+  balance roundrobin
+  option httpchk GET /healthz
+  http-check expect status 200
+  server ctl-a 10.0.0.11:7070 check inter 1s fall 2 rise 1
+  server ctl-b 10.0.0.12:7070 check inter 1s fall 2 rise 1
+```
+
+## Compruébalo [#check-it]
+
+```sh
+relnet server instances    # the servers, and which one leads
+relnet server relay        # the links between them
+```
+
+## Migra desde SQLite [#move-from-sqlite]
+
+1. Detén todos los servidores de control y espera un minuto.
+2. Copia los datos a una base de datos vacía. La copia se comprueba antes de guardarse:
+
+   ```sh
+   relnet control migrate -from relnet.db \
+     -to 'postgres://relnet@db.internal/relnet' -db-password-file /etc/relnet/pg-password
+   ```
+
+3. Inicia los servidores sobre PostgreSQL con el mismo `relnet.key`.
+
+También funciona al revés, de PostgreSQL a SQLite.
+
+## Actualiza [#update]
+
+Actualiza los servidores de uno en uno. El primero actualiza la base de datos, y los más antiguos siguen funcionando con
+ella. Pero un servidor antiguo ya no vuelve a arrancar después de eso, así que no reinicies ninguno antes de actualizarlo.
+Espera a que todos tengan la nueva versión antes de usar las funciones nuevas.

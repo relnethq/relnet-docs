@@ -1,0 +1,96 @@
+---
+title: Updates
+description: >-
+  Aktualisiere zuerst den Control-Server, dann die Maschinen, einzeln oder
+  automatisch.
+---
+Aktualisiere immer zuerst den Control-Server. Lies vorher das [Changelog](https://relnet.dev/changelog/), denn
+Beta-Versionen können inkompatible Änderungen enthalten.
+
+## Der Control-Server [#the-control-server]
+
+[Mach ein Backup](/operate/backups) und führe das Installationsprogramm noch einmal aus. Die Daten und die Optionen bleiben erhalten:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+Für eine bestimmte Version:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --version v0.1.0
+```
+
+## Die Maschinen [#the-machines]
+
+### Von Hand [#by-hand]
+
+Führe den Installationsbefehl deines Servers auf der Maschine aus:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh
+```
+
+### Vom Control-Server aus [#from-the-control-server]
+
+Sag dem Control-Server, wo die signierten Releases liegen. [Füge diese Option hinzu](/operate/control-server#change-its-options):
+
+```txt
+-update-source https://github.com/relnethq/relnet/releases/latest/download/manifest.json
+```
+
+Er sucht jede Stunde nach einem neuen Release, prüft die Signatur und speichert die Dateien. Jede Version belegt etwa 92 MB in der
+Datenbank. Was er schon hat, siehst du mit:
+
+```sh
+relnet release status
+```
+
+Aktualisiere dann eine Maschine:
+
+```sh
+relnet nodes update app1 -version latest
+```
+
+Oder leg fest, was das Netzwerk bei jedem neuen Release macht:
+
+```sh
+relnet network update acme -auto-update auto
+```
+
+| Modus | Was er macht |
+|---|---|
+| `off` | Nichts |
+| `notify` | Markiert die Maschinen mit einer älteren Version. Das ist der Standard |
+| `auto` | Aktualisiert zuerst eine Maschine, dann den Rest in Gruppen von 10 %. Stoppt beim ersten Fehler |
+
+Jede Maschine prüft die Signatur noch einmal, bevor sie etwas installiert. Wenn die neue Version nicht innerhalb von 60
+Sekunden funktioniert, kehrt die Maschine zur vorherigen Version zurück.
+
+:::note
+Nur Maschinen, auf denen relnet als Dienst läuft, lassen sich so aktualisieren. Das Installationsprogramm richtet es so ein.
+Unter macOS ist das noch nicht auf einer echten Maschine getestet.
+:::
+
+### Wenn ein Update fehlschlägt [#when-an-update-fails]
+
+`relnet nodes list` zeigt den Grund:
+
+| Grund | Was du tun kannst |
+|---|---|
+| `bad_signature` | Der Agent vertraut dem Schlüssel dieses Releases nicht. Aktualisiere ihn von Hand |
+| `no_asset` | Das Release hat keine Datei für diese Plattform |
+| `rolled_back` | Die neue Version ist nicht gestartet oder hat sich nicht rechtzeitig verbunden. Lies die Logs der Maschine |
+| `interrupted` | Die Maschine hat mittendrin gestoppt und hat noch die alte Version. Versuch es noch einmal |
+| `timeout` | Die Maschine hat sich 10 Minuten lang nicht gemeldet |
+
+Ein gestopptes automatisches Update läuft weiter, wenn du den Fehler mit `relnet nodes update app1 -cancel` löschst, oder mit
+dem nächsten Release.
+
+## Ohne Internetzugang [#without-internet-access]
+
+Lade die Dateien eines Releases in ein Verzeichnis auf dem Server herunter und nutze es als Quelle:
+
+```txt
+-update-source dir:/srv/relnet-releases/v0.1.0
+```

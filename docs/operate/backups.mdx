@@ -28,7 +28,7 @@ Keep the copy on another machine.
 ## Restore, or move to another server
 
 <Steps>
-  <Step title="Stop the old server">
+<Step title="Stop the old server">
 
 If it still works, turn it off for good and then make the copy, without the last line:
 
@@ -40,16 +40,16 @@ sudo systemctl disable --now relnet-control
 Do not skip this. While the old server is on, the machines stay connected to it, even after you change the domain.
 :::
 
-  </Step>
-  <Step title="Install relnet on the new server">
+</Step>
+<Step title="Install relnet on the new server">
 
 Use the same domain, the same `--tls` mode, and the same version or a newer one. Do not open the setup link.
 
 With Let's Encrypt, the installer warns that there is no certificate yet, because the domain still points to the old
 server. That is fine: the certificate comes in the copy.
 
-  </Step>
-  <Step title="Replace its data with the copy">
+</Step>
+<Step title="Replace its data with the copy">
 
 ```sh
 sudo systemctl stop relnet-control
@@ -59,8 +59,8 @@ sudo chown -R relnet:relnet /var/lib/relnet-control
 sudo systemctl start relnet-control
 ```
 
-  </Step>
-  <Step title="Point the domain to the new server">
+</Step>
+<Step title="Point the domain to the new server">
 
 The machines reconnect by themselves when they see the change in the DNS. Sign in with your usual account, and check
 in **Machines** that they are back.
@@ -71,7 +71,7 @@ Then delete what the installer had created:
 sudo rm -r /var/lib/relnet-control.new
 ```
 
-  </Step>
+</Step>
 </Steps>
 
 If you use PostgreSQL, back it up with its own tools, and keep `relnet.key` with it.

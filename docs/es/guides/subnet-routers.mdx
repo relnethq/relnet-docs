@@ -1,0 +1,80 @@
+---
+title: Routers de subred
+description: >-
+  Llega a impresoras, bases de datos y otros dispositivos que no pueden ejecutar
+  relnet.
+---
+Un router de subred es una máquina de la red que da acceso a las demás a una red contigua, como la LAN de una oficina
+o una VPC. Funciona en Linux. En macOS está en beta y solo con IPv4.
+
+<Steps>
+<Step title="Ofrece la red">
+
+En una máquina que todavía no está en relnet, añade la opción al comando de instalación:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name office-router -- -advertise-routes 10.20.0.0/24
+```
+
+En una que ya está:
+
+```sh
+sudo relnet set -advertise-routes 10.20.0.0/24
+```
+
+</Step>
+<Step title="Apruébalo">
+
+En el panel, ve a **Routing → Routes**. O usa la CLI:
+
+```sh
+relnet routes approve office-router 10.20.0.0/24
+```
+
+Puedes saltarte este paso en las máquinas con etiqueta si usas `auto_approvers` en la [política](/guides/policy).
+
+</Step>
+<Step title="Permítelo">
+
+Una ruta necesita una regla, incluso en una red `open`. Ponle nombre al dispositivo en `hosts` y úsalo en una regla:
+
+```jsonc
+"hosts": {"host:printer": "10.20.0.7/32"},
+"rules": [
+  {"id": "dev-printer", "src": ["group:dev"], "dst": ["host:printer"], "ports": [631]}
+]
+```
+
+</Step>
+<Step title="Úsalo">
+
+En cada máquina que necesite la red:
+
+```sh
+sudo relnet set -accept-routes
+```
+
+relnet nunca sustituye una red a la que la máquina ya está conectada.
+
+</Step>
+</Steps>
+
+## Dos routers para la misma red [#two-routers-for-the-same-network]
+
+Ofrece el mismo prefijo desde dos máquinas y aprueba ambas. Una de ellas le da servicio y la otra toma el relevo cuando
+la primera deja de responder. `relnet routes list` muestra cuál se está usando.
+
+## Qué ven los dispositivos [#what-the-devices-see]
+
+Por defecto, los dispositivos ven la dirección del router, así que no necesitan ningún cambio.
+
+En Linux, `-snat-subnet-routes=false` conserva la dirección real de quien se conecta. En ese caso, la red necesita una
+ruta de vuelta para `100.64.0.0/10` a través del router. Compruébala desde el router:
+
+```sh
+sudo relnet routes check-return 10.20.0.7
+```
+
+:::warning
+El router ve el tráfico que reenvía. Usa HTTPS o SSH si su propietario no debe verlo.
+:::

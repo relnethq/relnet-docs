@@ -1,0 +1,74 @@
+---
+title: Conectar oficinas
+description: >-
+  Une dos redes locales sin instalar relnet en cada dispositivo, incluso cuando
+  las dos usan las mismas direcciones.
+---
+Con un [router de subred](/guides/subnet-routers) Linux en cada oficina, los dispositivos sin relnet pueden abrir
+conexiones a tus máquinas o a dispositivos de la otra oficina.
+
+## De una oficina a tus máquinas [#from-an-office-to-your-machines]
+
+Permite que el router acepte conexiones de su LAN con `-lan-ingress`:
+
+```sh
+sudo relnet set -advertise-routes 10.1.0.0/24 -lan-ingress 10.1.0.0/24
+```
+
+Cuando la ruta esté aprobada, usa la oficina como origen de una regla:
+
+```jsonc
+{"id": "office-logs", "src": ["10.1.0.0/24"], "dst": ["node:logs"], "ports": [514]}
+```
+
+Los dispositivos necesitan una ruta a `100.64.0.0/10` a través del router. Añádela una sola vez, en la puerta de enlace
+de la oficina.
+
+## De una oficina a otra [#from-one-office-to-another]
+
+La primera oficina usa `10.1.0.0/24` y la segunda, `10.2.0.0/24`:
+
+1. En el primer router, ofrece y acepta su LAN, como en el apartado anterior.
+2. En el segundo router, ofrece su LAN: `sudo relnet set -advertise-routes 10.2.0.0/24`.
+3. Aprueba las dos rutas.
+4. Añade una regla. Cada regla abre un solo sentido, así que añade otra para el sentido contrario si lo necesitas:
+
+   ```jsonc
+   {"id": "office-1-to-2", "src": ["10.1.0.0/24"], "dst": ["10.2.0.0/24"], "ports": [443]}
+   ```
+
+5. En la puerta de enlace de la primera oficina, añade una ruta a `10.2.0.0/24` a través de su router.
+
+Para las conexiones que empiezan en la segunda oficina, su router también necesita `-lan-ingress 10.2.0.0/24`, y su
+puerta de enlace, una ruta a `10.1.0.0/24`.
+
+## Dos oficinas con las mismas direcciones [#two-offices-with-the-same-addresses]
+
+Cuando las dos oficinas usan `192.168.1.0/24`, asigna un número de sitio a cada router:
+
+```sh
+relnet routes site router-1 7
+relnet routes site router-2 8
+```
+
+Después, indica en la política a qué oficina te refieres:
+
+```jsonc
+"hosts": {"host:printer": "192.168.1.10/32"},
+"rules": [
+  {"src": ["tag:support"], "dst": ["host:printer@site:8"], "ports": [443]}
+]
+```
+
+La impresora del sitio 8 ahora es `192-168-1-10-via-8.relnet`.
+
+:::warning
+Cuando asignas el segundo sitio, la dirección simple `192.168.1.10` deja de funcionar para todos. Cambia antes tus
+reglas a `@site:N`.
+:::
+
+- IPv6 debe estar activado en la red: `relnet network update acme -ipv6 on`.
+- Las máquinas que se conectan necesitan `-accept-routes`.
+- Varios routers de una misma oficina usan el mismo número y se relevan entre sí si uno falla.
+- Solo las máquinas de la red relnet pueden llegar a un sitio. Otra oficina no puede, y los accesos temporales no
+  admiten sitios.

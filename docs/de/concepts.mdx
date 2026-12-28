@@ -1,0 +1,70 @@
+---
+title: So funktioniert es
+description: >-
+  Die Bausteine eines relnet-Netzwerks und was passiert, wenn zwei Maschinen
+  miteinander sprechen.
+sidebar:
+  order: 3
+---
+Eine Beispielfirma, **acme**, hat ein paar Cloud-Server, ein Büro und Leute, die remote arbeiten:
+
+```mermaid
+flowchart TB
+    control["relnet control<br/>Panel, API, Regeln, Relay"]
+    subgraph network["Privates Netzwerk von acme"]
+        laptop["Laptop<br/>group:dev"]
+        app["app1<br/>tag:app"]
+        db[("db1<br/>tag:db")]
+        agent["KI-Agent<br/>agent:migrations"]
+        router["office-router<br/>Subnet-Router"]
+    end
+    printer["Bürodrucker<br/>ohne relnet"]
+    control -.->|"Schlüssel, Peers und Regeln"| network
+    laptop -->|"22, 443"| app
+    app -->|"5432"| db
+    agent -->|"5432, für 2 Stunden"| db
+    laptop -->|"631"| router
+    router --> printer
+```
+
+Durchgezogene Linien sind die Verbindungen, die die Richtlinie erlaubt. Die gepunktete Linie ist der Control-Server, der
+jeder Maschine sagt, mit wem sie sprechen darf.
+
+## Die Bausteine [#the-pieces]
+
+| Baustein | Was es ist |
+|---|---|
+| **Control-Server** | Einer pro Installation: Web-Panel, API, Regeln und Relay. |
+| **Node** | Eine Maschine, auf der der Agent läuft, mit eigener privater IP-Adresse und eigenem DNS-Namen. |
+| **Tag** | Ein Label für Maschinen mit derselben Aufgabe, zum Beispiel `tag:db`. |
+| **Richtlinie** | Die dauerhaften Regeln: wer was erreicht und über welche Ports. |
+| **Temporärer Zugriff** | Eine einzelne Berechtigung, die von selbst abläuft. |
+| **Subnet-Router** | Ein Node, der Zugriff auf ein Netzwerk gibt, in dem relnet nicht installiert ist. |
+| **Exit-Node** | Ein Node, über den andere ins Internet gehen können. |
+
+## Wenn eine Maschine beitritt [#when-a-machine-joins]
+
+1. Die Maschine erstellt ihren eigenen privaten Schlüssel. Der Schlüssel verlässt sie nie.
+2. Sie registriert sich mit einem einmaligen Auth-Key, oder eine Person meldet sich an.
+3. Der Control-Server gibt ihr eine IP-Adresse in `100.64.0.0/10`, einen Namen und die Liste der Maschinen, mit denen sie sprechen darf.
+
+Die Liste ändert sich, wenn sich die Regeln ändern, und jede Maschine bekommt die neue sofort.
+
+## Wenn zwei Maschinen miteinander sprechen [#when-two-machines-talk]
+
+Der Datenverkehr geht direkt von Maschine zu Maschine, wann immer das möglich ist. Er läuft nicht über den Control-Server.
+
+Wenn beide Seiten hinter NAT liegen, starten sie über das Relay im Control-Server und wechseln auf einen direkten Weg,
+sobald sich einer öffnet. Öffnet sich keiner, bleiben sie beim Relay. Der Datenverkehr bleibt Ende-zu-Ende-verschlüsselt,
+das Relay kann ihn also nicht lesen.
+
+## Wer die Regeln durchsetzt [#who-enforces-the-rules]
+
+Der Control-Server entscheidet, und **jede Maschine wendet die Regeln auf das an, was sie empfängt**. Ein abgelaufener
+Zugriff endet pünktlich, auch wenn der Control-Server nicht erreichbar ist.
+
+Wenn der Control-Server ausfällt, sprechen Maschinen, die bereits direkt verbunden sind, weiter miteinander. Du kannst
+keine Maschinen hinzufügen, keine Regeln ändern und das Relay nicht nutzen, bis er wieder läuft.
+
+Regeln gelten nur in eine Richtung. Wenn `app1` Verbindungen zu `db1` öffnen darf, kann `db1` antworten, aber selbst keine
+Verbindungen zu `app1` öffnen.

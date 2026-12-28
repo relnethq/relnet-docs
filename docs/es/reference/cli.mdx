@@ -1,0 +1,105 @@
+---
+title: CLI
+description: Todos los comandos de relnet, por tarea.
+---
+Hay un solo programa, `relnet`, para el servidor, las máquinas y la administración. `relnet help` lo lista todo,
+y `-h` después de un comando muestra sus opciones.
+
+## Iniciar sesión [#sign-in]
+
+Los comandos que gestionan la red usan la API, desde cualquier ordenador. Crea un token en **Settings → API tokens** y
+pégalo cuando `relnet login` lo espere:
+
+```sh
+export RELNET_API=https://relnet.example.com    # keep it in your shell profile
+relnet login -token-stdin
+relnet whoami
+```
+
+Con el [inicio de sesión único](/guides/sso), `relnet login` abre el navegador en su lugar.
+
+| Variable | Qué hace |
+|---|---|
+| `RELNET_API` | Dirección del servidor de control |
+| `RELNET_API_TOKEN` | Token que se usa en lugar del guardado |
+| `RELNET_NETWORK` | Red que se usa. Puedes omitirla, porque cada servidor tiene una |
+
+Añade `-json` a la mayoría de los comandos para obtener la respuesta de la API.
+
+## Esta máquina [#this-machine]
+
+Necesitan `sudo`, salvo los que solo leen.
+
+| Comando | Qué hace |
+|---|---|
+| `relnet status` | Dirección, peers y si la ruta es directa o por relay |
+| `relnet set` | Cambia opciones del servicio |
+| `relnet exit-node list` | Los nodos de salida que puede usar esta máquina |
+| `relnet service install\|uninstall\|status` | Gestiona el servicio |
+| `relnet up` | Ejecuta el agente en primer plano |
+| `relnet down` | Lo detiene. Con `-leave`, también abandona la red |
+| `relnet routes check-return <ip>` | En un router, comprueba el camino de vuelta desde un dispositivo |
+| `relnet version` | La versión. Con `-check`, también la del servidor y la más reciente |
+
+`relnet up` termina con el código 3 si el servidor eliminó la máquina, 4 si su clave se usó en otro sitio y 75 después de una
+actualización.
+
+## Máquinas [#machines]
+
+| Comando | Qué hace |
+|---|---|
+| `relnet nodes list` | Lista las máquinas |
+| `relnet nodes get <name>` | Muestra una |
+| `relnet nodes update <name>` | Cambia su nombre (`-name`), sus etiquetas (`-tags`) o su versión (`-version`) |
+| `relnet nodes disable\|enable <name>` | La saca de la red o la vuelve a incluir |
+| `relnet nodes rotate <name>` | Cambia sus claves ahora |
+| `relnet nodes renew <name>` | Amplía la caducidad de su clave |
+| `relnet nodes rm <name>` | La elimina |
+| `relnet authkey create\|list\|get\|rotate\|revoke` | Gestiona las claves para añadir máquinas |
+
+## Acceso [#access]
+
+| Comando | Qué hace |
+|---|---|
+| `relnet acl get` | Muestra la política |
+| `relnet acl validate -f FILE` | Prueba una política y muestra qué cambia |
+| `relnet acl set -f FILE` | La aplica |
+| `relnet acl versions` | Lista sus versiones |
+| `relnet acl rollback <version>` | Vuelve a una de ellas |
+| `relnet access create\|list\|revoke` | Gestiona los accesos temporales |
+| `relnet access check` | Dice si una conexión está permitida y por qué |
+
+## Rutas y DNS [#routes-and-dns]
+
+| Comando | Qué hace |
+|---|---|
+| `relnet routes list` | Lista las rutas |
+| `relnet routes approve\|unapprove <node> <prefix>` | Aprueba una ruta o la detiene |
+| `relnet routes site <node> <number>` | Define el sitio de un router. `off` lo quita |
+| `relnet dns get` | Muestra la configuración de DNS |
+| `relnet dns set <alias> node:<name>` | Crea un alias |
+| `relnet dns rm <alias>` | Lo elimina |
+| `relnet dns upstream list\|add\|rm` | Gestiona los dominios de tu empresa |
+
+## Red y servidor [#network-and-server]
+
+| Comando | Qué hace |
+|---|---|
+| `relnet network create\|list\|update\|rm` | Gestiona la red |
+| `relnet network set-policy <name> open\|grants` | Cambia cómo trata lo que ninguna regla permite |
+| `relnet users list\|rm\|refresh` | Gestiona las personas |
+| `relnet token create\|list\|rotate\|revoke` | Gestiona los tokens de API |
+| `relnet webhook create\|list\|get\|enable\|disable\|delete\|test\|deliveries` | Gestiona los webhooks |
+| `relnet events` | Muestra los eventos. Con `-f`, sigue esperando a que lleguen nuevos |
+| `relnet release status` | La versión que tiene el servidor para las máquinas |
+| `relnet server instances\|relay` | El estado de [varios servidores](/operate/high-availability) |
+
+## En el servidor de control [#on-the-control-server]
+
+| Comando | Qué hace |
+|---|---|
+| `relnet control` | Ejecuta el servidor de control |
+| `relnet control migrate` | Copia la base de datos entre SQLite y PostgreSQL |
+| `relnet control setup-url` | Muestra un enlace nuevo para crear la primera cuenta |
+| `relnet control reset-password\|reset-2fa <email>` | [Recupera una cuenta](/operate/recovery) |
+| `relnet control reset-admin-token` | Sustituye los tokens de administrador |

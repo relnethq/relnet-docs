@@ -1,0 +1,67 @@
+---
+title: Cómo funciona
+description: Las piezas de una red relnet y qué pasa cuando dos máquinas se comunican.
+sidebar:
+  order: 3
+---
+Una empresa de ejemplo, **acme**, tiene varios servidores en la nube, una oficina y gente que trabaja en remoto:
+
+```mermaid
+flowchart TB
+    control["relnet control<br/>panel, API, reglas, relay"]
+    subgraph network["Red privada de acme"]
+        laptop["Portátil<br/>group:dev"]
+        app["app1<br/>tag:app"]
+        db[("db1<br/>tag:db")]
+        agent["Agente de IA<br/>agent:migrations"]
+        router["office-router<br/>router de subred"]
+    end
+    printer["Impresora de la oficina<br/>sin relnet"]
+    control -.->|"claves, peers y reglas"| network
+    laptop -->|"22, 443"| app
+    app -->|"5432"| db
+    agent -->|"5432, durante 2 horas"| db
+    laptop -->|"631"| router
+    router --> printer
+```
+
+Las líneas continuas son las conexiones que permite la política. La línea de puntos es el servidor de control, que le
+dice a cada máquina con quién puede comunicarse.
+
+## Las piezas [#the-pieces]
+
+| Pieza | Qué es |
+|---|---|
+| **Servidor de control** | Uno por instalación: panel web, API, reglas y relay. |
+| **Nodo** | Una máquina que ejecuta el agente, con su propia dirección IP privada y su nombre DNS. |
+| **Etiqueta** | Una marca para las máquinas que hacen el mismo trabajo, como `tag:db`. |
+| **Política** | Las reglas permanentes: quién llega a qué y por qué puertos. |
+| **Acceso temporal** | Un permiso concreto que caduca solo. |
+| **Router de subred** | Un nodo que da acceso a una red donde relnet no está instalado. |
+| **Nodo de salida** | Un nodo que otros pueden usar para salir a Internet. |
+
+## Cuando se une una máquina [#when-a-machine-joins]
+
+1. La máquina crea su propia clave privada. La clave nunca sale de ella.
+2. Se registra con una clave de acceso de un solo uso, o una persona inicia sesión.
+3. El servidor de control le da una dirección IP en `100.64.0.0/10`, un nombre y la lista de máquinas con las que puede comunicarse.
+
+La lista cambia cuando cambian las reglas, y cada máquina recibe la nueva al momento.
+
+## Cuando dos máquinas se comunican [#when-two-machines-talk]
+
+El tráfico va directo de máquina a máquina siempre que puede. No pasa por el servidor de control.
+
+Cuando los dos extremos están detrás de NAT, empiezan a través del relay del servidor de control y pasan a una ruta
+directa si se abre alguna. Si no se abre ninguna, siguen en el relay. El tráfico va siempre cifrado de extremo a extremo, así que el
+relay no puede leerlo.
+
+## Quién aplica las reglas [#who-enforces-the-rules]
+
+El servidor de control decide, y **cada máquina aplica las reglas a lo que recibe**. Un acceso caducado se cierra a
+su hora aunque el servidor de control esté caído.
+
+Si el servidor de control se para, las máquinas que ya se comunican directamente siguen haciéndolo. No puedes añadir
+máquinas, cambiar reglas ni usar el relay hasta que vuelva.
+
+Las reglas van en un solo sentido. Si `app1` puede abrir conexiones a `db1`, `db1` puede responder, pero no puede abrir conexiones a `app1`.

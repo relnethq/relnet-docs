@@ -1,0 +1,76 @@
+---
+title: Copias de seguridad
+description: Qué copiar y cómo mover el servidor de control a otra máquina.
+---
+La base de datos, su clave y los certificados están en `/var/lib/relnet-control`. Las opciones están en `/etc/relnet`.
+
+:::warning
+Guarda `relnet.key` junto con la base de datos. Sin ella, no se pueden descifrar los secretos guardados. Quien tenga las
+dos cosas controla la red, así que guarda la copia cifrada.
+:::
+
+## Haz una copia [#make-a-copy]
+
+Para el servidor un momento, para que la copia esté completa. La primera línea crea el archivo de forma que solo root pueda leerlo:
+
+```sh
+sudo install -m 600 /dev/null relnet-backup.tar.gz
+sudo systemctl stop relnet-control
+sudo tar -czf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
+sudo systemctl start relnet-control
+```
+
+Mientras tanto, las máquinas con conexión directa siguen comunicándose. Las que usan el relay se reconectan cuando arranca.
+
+Guarda la copia en otra máquina.
+
+## Restaura la copia o cambia de servidor [#restore-or-move-to-another-server]
+
+<Steps>
+<Step title="Apaga el servidor antiguo">
+
+Si todavía funciona, apágalo definitivamente y después haz la copia, sin la última línea:
+
+```sh
+sudo systemctl disable --now relnet-control
+```
+
+:::warning
+No te saltes este paso. Mientras el servidor antiguo esté encendido, las máquinas siguen conectadas a él, incluso después de cambiar el dominio.
+:::
+
+</Step>
+<Step title="Instala relnet en el servidor nuevo">
+
+Usa el mismo dominio, el mismo modo de `--tls` y la misma versión o una más reciente. No abras el enlace de configuración.
+
+Con Let's Encrypt, el instalador avisa de que todavía no hay certificado, porque el dominio aún apunta al servidor
+antiguo. Es normal: el certificado viene en la copia.
+
+</Step>
+<Step title="Sustituye sus datos por la copia">
+
+```sh
+sudo systemctl stop relnet-control
+sudo mv /var/lib/relnet-control /var/lib/relnet-control.new
+sudo tar -xzf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
+sudo chown -R relnet:relnet /var/lib/relnet-control
+sudo systemctl start relnet-control
+```
+
+</Step>
+<Step title="Apunta el dominio al servidor nuevo">
+
+Las máquinas se reconectan solas cuando ven el cambio en el DNS. Inicia sesión con tu cuenta de siempre y comprueba
+en **Machines** que han vuelto.
+
+Después, borra lo que había creado el instalador:
+
+```sh
+sudo rm -r /var/lib/relnet-control.new
+```
+
+</Step>
+</Steps>
+
+Si usas PostgreSQL, haz la copia de seguridad con sus propias herramientas y guarda `relnet.key` con ella.

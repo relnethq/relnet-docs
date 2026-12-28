@@ -1,0 +1,37 @@
+---
+title: Seguridad
+description: Qué protege relnet, en qué tienes que confiar y cómo avisar de un problema.
+---
+## Qué hace relnet [#what-relnet-does]
+
+- Cada máquina crea su propia clave privada, y esa clave nunca sale de ella.
+- El tráfico va cifrado de máquina a máquina. El relay no puede leerlo.
+- Cada máquina aplica las reglas por sí misma, así que un acceso caducado se cierra aunque el servidor de control esté caído.
+- Las claves cambian cada 90 días sin cortar las conexiones. Si alguien usa una clave antigua, relnet registra el evento
+  `node.key_reuse_detected`.
+- Los tokens y las claves se guardan como hashes. Los secretos que relnet necesita volver a leer se guardan cifrados.
+- Las versiones van firmadas. El instalador y los agentes rechazan cualquiera que tenga una firma incorrecta.
+
+## En qué confías [#what-you-trust]
+
+| Quién | Qué puede hacer |
+|---|---|
+| **El servidor de control** | Añadir máquinas y cambiar las reglas. No puede leer el tráfico entre máquinas ni hacer que instalen un programa sin la firma de relnet |
+| **Quien tenga la base de datos y `relnet.key`** | Lo mismo que el servidor de control |
+| **Un router de subred** | Ver el tráfico que reenvía, salvo que sea HTTPS, SSH o similar |
+| **Un nodo de salida** | Ver los destinos del tráfico de Internet |
+| **Una red detrás de un router** | Sus dispositivos pueden hacerse pasar unos por otros. relnet no puede distinguirlos |
+| **Tu proveedor de identidad** | Decidir quién es cada persona y a qué grupos pertenece |
+
+## Recomendaciones [#recommendations]
+
+- Usa la política `grants`.
+- Limita quién puede entrar en el servidor de control y activa el inicio de sesión en dos pasos para los administradores.
+- Usa tokens limitados a una sola red y con fecha de caducidad: `relnet token create -network acme -ttl 30d`.
+- Usa claves de un solo uso para añadir máquinas. Si necesitas una reutilizable, ponle una etiqueta con pocos permisos.
+- Envía los eventos a otro sistema con un [webhook](/automate/webhooks). relnet los guarda durante 7 días.
+
+## Avisar de una vulnerabilidad [#report-a-vulnerability]
+
+No abras una issue pública. En el [repositorio](https://github.com/relnethq/relnet), ve a **Security → Report a
+vulnerability**. Solo la última versión recibe correcciones de seguridad.

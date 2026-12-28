@@ -1,0 +1,46 @@
+---
+title: Utilisateurs et rôles
+description: >-
+  Invitez des personnes, choisissez ce qu'elles peuvent faire dans le panneau et
+  protégez les comptes avec la connexion à deux facteurs.
+---
+## Inviter quelqu'un [#invite-someone]
+
+Dans **Users**, créez une invitation et envoyez le lien vous-même. relnet n'envoie pas d'e-mails. Le lien fonctionne une seule fois et
+reste valable 7 jours, sauf si vous choisissez une autre durée.
+
+La personne qui l'ouvre crée un compte et peut ajouter ses propres ordinateurs depuis **My machines**.
+
+Avoir un compte ne donne accès à aucune machine. Dans un réseau `grants`, ajoutez la personne à un groupe dans la
+[politique](/guides/policy) :
+
+```jsonc
+"groups": {"group:dev": ["user:ana@example.com"]}
+```
+
+## Rôles [#roles]
+
+| Rôle | Ce qu'il permet de faire |
+|---|---|
+| **Admin** | Tout |
+| **User** | Voir et gérer uniquement ses propres machines et accès |
+| **Custom** | La même chose que User, plus les permissions que vous choisissez |
+
+Créez des rôles personnalisés dans **Users → Roles**. Chaque domaine, comme les machines, la politique, le DNS ou les routes, a une permission de lecture et une
+permission d'écriture. Une modification s'applique immédiatement.
+
+Certaines actions sont réservées aux admins, car elles permettraient à quelqu'un de s'accorder plus de droits : les rôles, les jetons d'API et les modifications
+des webhooks.
+
+## Connexion à deux facteurs [#two-factor-sign-in]
+
+Chaque personne l'active en cliquant sur son nom → **Account**, avec n'importe quelle application d'authentification. relnet lui donne aussi dix codes de
+récupération à conserver en lieu sûr.
+
+Si elle perd les deux, un admin réinitialise la connexion à deux facteurs depuis **Users**. Pour un compte admin, consultez
+[Récupérer l'accès](/operate/recovery).
+
+## Mots de passe oubliés [#forgotten-passwords]
+
+Un admin crée un lien depuis **Users** et l'envoie à la personne. Si aucun admin ne peut se connecter, consultez
+[Récupérer l'accès](/operate/recovery).

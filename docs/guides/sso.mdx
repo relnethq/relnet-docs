@@ -13,7 +13,7 @@ The web panel uses local accounts, with an email and a password. See [Users and 
 ## Set it up
 
 <Steps>
-  <Step title="Create the application in your provider">
+<Step title="Create the application in your provider">
 
 Create a web application with this redirect address:
 
@@ -23,8 +23,8 @@ https://relnet.example.com/v1/auth/oidc/callback
 
 Copy the client ID and the client secret.
 
-  </Step>
-  <Step title="Save the secret on the server">
+</Step>
+<Step title="Save the secret on the server">
 
 Put the secret in a file named `oidc-secret`, and install it where only relnet can read it:
 
@@ -33,8 +33,8 @@ sudo install -m 0640 -g relnet oidc-secret /etc/relnet/oidc-secret
 rm oidc-secret
 ```
 
-  </Step>
-  <Step title="Add the options">
+</Step>
+<Step title="Add the options">
 
 [Add these options](/operate/control-server#change-its-options) to the control server, on the same line as the
 others:
@@ -45,8 +45,8 @@ others:
 
 Leave out `-public-url` if it is already there.
 
-  </Step>
-  <Step title="Say who may add machines">
+</Step>
+<Step title="Say who may add machines">
 
 In the [policy](/guides/policy), list them in `members`:
 
@@ -58,7 +58,7 @@ In the [policy](/guides/policy), list them in `members`:
 The network must use the `grants` policy. In an `open` one, nobody can add a machine by signing in, because it would
 reach everything.
 
-  </Step>
+</Step>
 </Steps>
 
 ## Add a machine

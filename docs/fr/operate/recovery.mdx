@@ -1,0 +1,41 @@
+---
+title: Récupérer l'accès
+description: >-
+  Retrouvez l'accès si vous perdez un mot de passe, le second facteur, le lien
+  de configuration ou le jeton d'administration.
+---
+Ces commandes s'exécutent sur le serveur, avec l'utilisateur `relnet`, que le serveur de contrôle soit démarré ou non.
+Toute personne qui a un accès root au serveur peut les utiliser : protégez-le.
+
+## Lien de configuration [#setup-link]
+
+Si vous n'avez pas créé le premier compte à temps, affichez un nouveau lien :
+
+```sh
+sudo -u relnet relnet control setup-url -db /var/lib/relnet-control/relnet.db -public-url https://relnet.example.com
+```
+
+## Mot de passe [#password]
+
+```sh
+sudo -u relnet relnet control reset-password -db /var/lib/relnet-control/relnet.db you@example.com
+```
+
+La commande affiche un nouveau mot de passe une seule fois et ferme les sessions de ce compte.
+
+## Connexion à deux facteurs [#two-factor-sign-in]
+
+```sh
+sudo -u relnet relnet control reset-2fa -db /var/lib/relnet-control/relnet.db you@example.com
+```
+
+## Jeton d'administration [#admin-token]
+
+```sh
+sudo -u relnet relnet control reset-admin-token -db /var/lib/relnet-control/relnet.db
+```
+
+La commande crée un nouveau jeton et l'affiche une seule fois. **Tous les autres jetons d'administration du serveur cessent de fonctionner.** Les jetons d'un
+réseau et ceux de `relnet login` ne changent pas.
+
+Si `sudo` ne trouve pas `relnet`, utilisez `/usr/local/bin/relnet`.

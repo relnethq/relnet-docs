@@ -1,0 +1,55 @@
+---
+title: Was ist relnet?
+description: >-
+  Ein selbst gehostetes privates Netzwerk für deine Maschinen, dein Team und
+  deine KI-Agenten, auf Basis von WireGuard.
+sidebar:
+  label: Einführung
+  order: 1
+---
+relnet verbindet deine Server, Laptops und KI-Agenten in einem privaten Netzwerk, das du selbst betreibst. WireGuard
+verschlüsselt und transportiert die Pakete. relnet erledigt alles drumherum: Schlüssel, IP-Adressen, NAT-Traversal, DNS,
+Zugriffsregeln und Zugriff, der von selbst abläuft.
+
+Du betreibst einen Control-Server, installierst auf jeder Maschine ein einziges Binary und verwaltest alles über ein
+Web-Panel, eine CLI oder eine API.
+
+:::note
+relnet ist in der Beta-Phase. Rechne mit Breaking Changes zwischen den Versionen.
+:::
+
+<CardGroup cols={2}>
+  <Card title="Schnellstart" icon="rocket" href="/quickstart">
+    Installiere den Control-Server und verbinde zwei Maschinen.
+  </Card>
+  <Card title="So funktioniert es" icon="network" href="/concepts">
+    Die Bausteine und was passiert, wenn zwei Maschinen miteinander sprechen.
+  </Card>
+  <Card title="Zugriffsrichtlinie" icon="shield" href="/guides/policy">
+    Lege fest, wer was erreicht, und teste es, bevor es gilt.
+  </Card>
+  <Card title="Temporärer Zugriff" icon="clock" href="/guides/temporary-access">
+    Gib einem KI-Agenten zwei Stunden lang Zugriff auf einen Port.
+  </Card>
+</CardGroup>
+
+## Was relnet macht [#what-it-does]
+
+- **Verbindet Maschinen hinter NAT** ohne offene Ports: direkt, wenn möglich, und sonst über ein eingebautes Relay.
+- **Steuert den Zugriff** mit Tags, Gruppen, Tests, Versionsverlauf und Rollback.
+- **Gewährt temporären Zugriff**, der sich von selbst schließt, offene Verbindungen eingeschlossen.
+- **Gibt jeder Maschine einen Namen**: `app1.relnet` funktioniert überall im Netzwerk.
+- **Erreicht andere Netzwerke** über Subnet-Router und Exit-Nodes.
+- **Kennt Personen**: lokale Konten mit Einladungen und Rollen oder Single Sign-on (SSO) mit jedem OpenID-Connect-Anbieter.
+
+## Plattformen und Grenzen [#platforms-and-limits]
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Control-Server | Ja | Für die Entwicklung | Nein |
+| Maschinen | Ja | Ja | Noch nicht |
+| Subnet-Router und Exit-Node | Ja | Beta, nur IPv4 | Nein |
+
+- Jeder Control-Server hat ein Netzwerk.
+- Der Agent braucht Root-Rechte, weil er eine Netzwerkschnittstelle anlegt.
+- Sowohl `amd64` als auch `arm64` werden unterstützt.

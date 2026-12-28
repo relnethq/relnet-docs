@@ -1,0 +1,39 @@
+---
+title: Sécurité
+description: >-
+  Ce que relnet protège, à qui vous devez faire confiance et comment signaler un
+  problème.
+---
+## Ce que fait relnet [#what-relnet-does]
+
+- Chaque machine crée sa propre clé privée, et cette clé ne la quitte jamais.
+- Le trafic est chiffré de machine à machine. Le relais ne peut pas le lire.
+- Chaque machine applique elle-même les règles. Un accès expiré se ferme donc même si le serveur de contrôle est en panne.
+- Les clés changent tous les 90 jours sans couper les connexions. Si quelqu'un utilise une ancienne clé, relnet enregistre l'événement
+  `node.key_reuse_detected`.
+- Les jetons et les clés sont stockés sous forme de hachages. Les secrets que relnet doit pouvoir relire sont stockés chiffrés.
+- Les versions publiées sont signées. L'installateur et les agents refusent toute version dont la signature est incorrecte.
+
+## À qui vous faites confiance [#what-you-trust]
+
+| Qui | Ce qu'il peut faire |
+|---|---|
+| **Le serveur de contrôle** | Ajouter des machines et modifier les règles. Il ne peut pas lire le trafic entre les machines, ni leur faire installer un programme sans la signature de relnet |
+| **Toute personne qui possède la base de données et `relnet.key`** | La même chose que le serveur de contrôle |
+| **Un routeur de sous-réseau** | Voir le trafic qu'il transmet, sauf s'il s'agit de HTTPS, de SSH ou d'un protocole similaire |
+| **Un nœud de sortie** | Voir les destinations du trafic Internet |
+| **Un réseau derrière un routeur** | Ses appareils peuvent se faire passer les uns pour les autres. relnet ne peut pas les distinguer |
+| **Votre fournisseur d'identité** | Décider qui est chaque personne, et quels sont ses groupes |
+
+## Recommandations [#recommendations]
+
+- Utilisez la politique `grants`.
+- Limitez le nombre de personnes qui peuvent accéder au serveur de contrôle, et activez la connexion à deux facteurs pour les administrateurs.
+- Utilisez des jetons limités à un seul réseau, avec une date d'expiration : `relnet token create -network acme -ttl 30d`.
+- Utilisez des clés à usage unique pour ajouter des machines. S'il vous faut une clé réutilisable, donnez-lui un tag avec peu de permissions.
+- Envoyez les événements vers un autre système avec un [webhook](/automate/webhooks). relnet les conserve pendant 7 jours.
+
+## Signaler une vulnérabilité [#report-a-vulnerability]
+
+N'ouvrez pas d'issue publique. Dans le [dépôt](https://github.com/relnethq/relnet), allez dans **Security → Report a
+vulnerability**. Seule la dernière version reçoit des correctifs de sécurité.

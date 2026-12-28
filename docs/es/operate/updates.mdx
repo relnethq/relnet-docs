@@ -1,0 +1,96 @@
+---
+title: Actualizaciones
+description: >-
+  Actualiza el servidor de control y después las máquinas, una a una o de forma
+  automática.
+---
+Actualiza siempre primero el servidor de control. Antes de hacerlo, lee el [registro de cambios](https://relnet.dev/changelog/), porque
+las versiones beta pueden traer cambios incompatibles.
+
+## El servidor de control [#the-control-server]
+
+[Haz una copia de seguridad](/operate/backups) y vuelve a ejecutar el instalador. Conserva los datos y las opciones:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+Para una versión concreta:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --version v0.1.0
+```
+
+## Las máquinas [#the-machines]
+
+### A mano [#by-hand]
+
+Ejecuta en la máquina el comando de instalación de tu servidor:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh
+```
+
+### Desde el servidor de control [#from-the-control-server]
+
+Indica al servidor de control dónde están las versiones firmadas. [Añade esta opción](/operate/control-server#change-its-options):
+
+```txt
+-update-source https://github.com/relnethq/relnet/releases/latest/download/manifest.json
+```
+
+Busca una versión nueva cada hora, comprueba su firma y guarda los archivos. Cada versión ocupa unos 92 MB en la
+base de datos. Mira lo que tiene con:
+
+```sh
+relnet release status
+```
+
+Después, actualiza una máquina:
+
+```sh
+relnet nodes update app1 -version latest
+```
+
+O elige qué hace la red con cada versión nueva:
+
+```sh
+relnet network update acme -auto-update auto
+```
+
+| Modo | Qué hace |
+|---|---|
+| `off` | Nada |
+| `notify` | Marca las máquinas que tienen una versión anterior. Es el valor por defecto |
+| `auto` | Actualiza primero una máquina y después el resto en grupos del 10 %. Se detiene al primer fallo |
+
+Cada máquina vuelve a comprobar la firma antes de instalar nada. Si la versión nueva no funciona en 60
+segundos, la máquina vuelve a la que tenía.
+
+:::note
+Solo se pueden actualizar así las máquinas donde relnet se ejecuta como servicio. El instalador lo configura de esa forma.
+En macOS, esto aún no se ha probado en una máquina real.
+:::
+
+### Cuando falla una actualización [#when-an-update-fails]
+
+`relnet nodes list` muestra el motivo:
+
+| Motivo | Qué hacer |
+|---|---|
+| `bad_signature` | El agente no confía en la clave de esa versión. Actualízalo a mano |
+| `no_asset` | La versión no tiene ningún archivo para esa plataforma |
+| `rolled_back` | La versión nueva no arrancó o no se conectó a tiempo. Lee los logs de la máquina |
+| `interrupted` | La máquina se detuvo a medias y sigue con la versión anterior. Inténtalo de nuevo |
+| `timeout` | No hubo noticias de la máquina durante 10 minutos |
+
+Una actualización automática que se ha detenido continúa cuando borras el fallo con `relnet nodes update app1 -cancel`, o con
+la siguiente versión.
+
+## Sin acceso a Internet [#without-internet-access]
+
+Descarga los archivos de una versión en un directorio del servidor y úsalo como origen:
+
+```txt
+-update-source dir:/srv/relnet-releases/v0.1.0
+```

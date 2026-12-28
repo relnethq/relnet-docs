@@ -1,0 +1,135 @@
+{
+  "files": {
+    "docs/automate/api.mdx": {
+      "de": "12a4a18d9df83e2b",
+      "es": "12a4a18d9df83e2b",
+      "fr": "12a4a18d9df83e2b"
+    },
+    "docs/automate/meta.ts": {
+      "de": "f352b6fb4313f5b0",
+      "es": "f352b6fb4313f5b0",
+      "fr": "f352b6fb4313f5b0"
+    },
+    "docs/automate/webhooks.mdx": {
+      "de": "ae5619c9d7dfffda",
+      "es": "ae5619c9d7dfffda",
+      "fr": "ae5619c9d7dfffda"
+    },
+    "docs/concepts.mdx": {
+      "de": "438df1b2a0591a82",
+      "es": "438df1b2a0591a82",
+      "fr": "438df1b2a0591a82"
+    },
+    "docs/guides/add-machines.mdx": {
+      "de": "ba22dda3dd40312d",
+      "es": "ba22dda3dd40312d",
+      "fr": "ba22dda3dd40312d"
+    },
+    "docs/guides/dns.mdx": {
+      "de": "1eaa010775b94bbe",
+      "es": "1eaa010775b94bbe",
+      "fr": "1eaa010775b94bbe"
+    },
+    "docs/guides/exit-nodes.mdx": {
+      "de": "121320242c22319a",
+      "es": "121320242c22319a",
+      "fr": "121320242c22319a"
+    },
+    "docs/guides/meta.ts": {
+      "de": "f95b6197aed64108",
+      "es": "f95b6197aed64108",
+      "fr": "f95b6197aed64108"
+    },
+    "docs/guides/policy.mdx": {
+      "de": "37c5ed07bb583b51",
+      "es": "37c5ed07bb583b51",
+      "fr": "37c5ed07bb583b51"
+    },
+    "docs/guides/site-to-site.mdx": {
+      "de": "86c7f678871b849d",
+      "es": "86c7f678871b849d",
+      "fr": "86c7f678871b849d"
+    },
+    "docs/guides/sso.mdx": {
+      "de": "41a7b36d8dceb164",
+      "es": "41a7b36d8dceb164",
+      "fr": "41a7b36d8dceb164"
+    },
+    "docs/guides/subnet-routers.mdx": {
+      "de": "246981c84547a2b6",
+      "es": "246981c84547a2b6",
+      "fr": "246981c84547a2b6"
+    },
+    "docs/guides/temporary-access.mdx": {
+      "de": "4f2bb976b9c70671",
+      "es": "4f2bb976b9c70671",
+      "fr": "4f2bb976b9c70671"
+    },
+    "docs/guides/users.mdx": {
+      "de": "3144449d6f37971d",
+      "es": "3144449d6f37971d",
+      "fr": "3144449d6f37971d"
+    },
+    "docs/index.mdx": {
+      "de": "a852cfc78fa10cdf",
+      "es": "a852cfc78fa10cdf",
+      "fr": "a852cfc78fa10cdf"
+    },
+    "docs/operate/backups.mdx": {
+      "de": "b4bd223c95cdbe4f",
+      "es": "b4bd223c95cdbe4f",
+      "fr": "b4bd223c95cdbe4f"
+    },
+    "docs/operate/control-server.mdx": {
+      "de": "c4634623d697f581",
+      "es": "c4634623d697f581",
+      "fr": "c4634623d697f581"
+    },
+    "docs/operate/high-availability.mdx": {
+      "de": "05812eada3b0666b",
+      "es": "05812eada3b0666b",
+      "fr": "05812eada3b0666b"
+    },
+    "docs/operate/meta.ts": {
+      "de": "d40d1e2f4f91a12a",
+      "es": "d40d1e2f4f91a12a",
+      "fr": "d40d1e2f4f91a12a"
+    },
+    "docs/operate/recovery.mdx": {
+      "de": "c0c25b821afe45fa",
+      "es": "c0c25b821afe45fa",
+      "fr": "c0c25b821afe45fa"
+    },
+    "docs/operate/security.mdx": {
+      "de": "0216ea45cc56baf1",
+      "es": "0216ea45cc56baf1",
+      "fr": "0216ea45cc56baf1"
+    },
+    "docs/operate/updates.mdx": {
+      "de": "3946bbe1c8b0d697",
+      "es": "3946bbe1c8b0d697",
+      "fr": "3946bbe1c8b0d697"
+    },
+    "docs/quickstart.mdx": {
+      "de": "723ed02619583494",
+      "es": "723ed02619583494",
+      "fr": "723ed02619583494"
+    },
+    "docs/reference/cli.mdx": {
+      "de": "a6521fbf86a3800c",
+      "es": "a6521fbf86a3800c",
+      "fr": "a6521fbf86a3800c"
+    },
+    "docs/reference/meta.ts": {
+      "de": "644b63a111d27ae6",
+      "es": "644b63a111d27ae6",
+      "fr": "644b63a111d27ae6"
+    },
+    "docs/reference/troubleshooting.mdx": {
+      "de": "840fda4af4260fcf",
+      "es": "840fda4af4260fcf",
+      "fr": "840fda4af4260fcf"
+    }
+  },
+  "version": 1
+}

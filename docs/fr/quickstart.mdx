@@ -1,0 +1,88 @@
+---
+title: Démarrage rapide
+description: Installez le serveur de contrôle, ajoutez deux machines et connectez-les.
+sidebar:
+  order: 2
+---
+## Avant de commencer [#before-you-start]
+
+Il vous faut :
+
+- un serveur Linux avec systemd, `amd64` ou `arm64` ;
+- un domaine qui pointe vers ce serveur, par exemple `relnet.example.com` ;
+- les ports `80/tcp`, `443/tcp` et `3478/udp` ouverts sur ce serveur ;
+- deux machines à connecter, sous Linux ou macOS.
+
+## Mise en place [#set-it-up]
+
+<Steps>
+<Step title="Installer le serveur de contrôle">
+
+Sur le serveur, exécutez :
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+Le script demande le domaine, obtient un certificat auprès de Let's Encrypt et affiche un lien.
+
+Si vous utilisez votre propre reverse proxy ou votre propre certificat, consultez [Installer le serveur de contrôle](/operate/control-server).
+
+</Step>
+<Step title="Créer votre compte et votre réseau">
+
+Ouvrez le lien. Il ne fonctionne qu'une fois et crée le premier compte administrateur.
+
+Créez ensuite le réseau et choisissez son mode de départ :
+
+- **`grants`** : tout est fermé tant qu'une règle ne l'ouvre pas. Choisissez ce mode, sauf si vous voulez seulement essayer relnet.
+- **`open`** : chaque machine peut joindre toutes les autres.
+
+</Step>
+<Step title="Ajouter vos machines">
+
+Dans le panneau, allez dans **Machines** et sélectionnez **Add machine**. Vous obtenez une commande et une clé à usage unique. Exécutez la
+commande sur la machine et collez la clé quand elle vous est demandée :
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
+```
+
+Faites de même sur la deuxième machine, avec une autre clé et un autre nom.
+
+</Step>
+<Step title="Autoriser la connexion">
+
+Passez cette étape si votre réseau est en mode `open`.
+
+Dans **Access → Policy**, autorisez SSH depuis la deuxième machine, `laptop`, vers `app1` :
+
+```jsonc
+{
+  "rules": [
+    {"id": "laptop-ssh", "src": ["node:laptop"], "dst": ["node:app1"], "ports": [22]}
+  ]
+}
+```
+
+</Step>
+<Step title="Se connecter">
+
+Depuis `laptop` :
+
+```sh
+relnet status
+ssh app1.relnet
+```
+
+`relnet status` affiche votre adresse IP, les machines que vous pouvez voir et, pour chacune, si le chemin est direct ou passe
+par le relais.
+
+</Step>
+</Steps>
+
+## Étapes suivantes [#next-steps]
+
+- [Écrivez une politique](/guides/policy) avec des tags et des groupes plutôt que des noms de machines.
+- [Invitez votre équipe](/guides/users).
+- [Sauvegardez le serveur de contrôle](/operate/backups).

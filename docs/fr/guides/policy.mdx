@@ -1,0 +1,126 @@
+---
+title: Politique d'accès
+description: >-
+  Écrivez les règles qui décident qui accède à quoi, testez-les et appliquez-les
+  depuis le panel, la CLI ou la CI.
+---
+La politique est un document unique qui contient les règles permanentes du réseau. Les règles ne font qu'autoriser :
+**ce qu'aucune règle n'autorise est fermé**. Pour une permission qui doit prendre fin d'elle-même, utilisez un
+[accès temporaire](/guides/temporary-access).
+
+:::note
+Les règles s'appliquent dans les réseaux qui ont la politique `grants`. Dans un réseau `open`, les machines peuvent déjà
+toutes se joindre, donc les règles entre elles n'ont aucun effet. Pour changer, utilisez
+`relnet network set-policy <name> grants`.
+:::
+
+## Un exemple complet [#a-complete-example]
+
+```jsonc policy.jsonc
+{
+  "groups":     {"group:dev": ["user:dev1@example.com", "user:dev2@example.com"]},
+  "members":    ["group:dev"],
+  "tag_owners": {"tag:app": [], "tag:db": [], "tag:ci": [], "tag:router": [], "tag:exit": []},
+  "hosts":      {"host:printer": "10.20.0.7/32"},
+
+  // Routes these machines may offer without an admin approving them
+  "auto_approvers": {"routes": {"10.20.0.0/24": ["tag:router"]}, "exit_node": ["tag:exit"]},
+
+  "rules": [
+    {"id": "dev-app",      "src": ["group:dev"], "dst": ["tag:app"],            "ports": [22, 443]},
+    {"id": "app-db",       "src": ["tag:app"],   "dst": ["tag:db"],             "ports": [5432]},
+    {"id": "ci-deploy",    "src": ["tag:ci"],    "dst": ["tag:app"],            "ports": [22]},
+    {"id": "dev-printer",  "src": ["group:dev"], "dst": ["host:printer"],       "ports": [631]},
+    {"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+  ],
+
+  // If one of these fails, the change is rejected
+  "tests": [
+    {"from": "tag:app", "to": "tag:db", "port": 5432, "expect": "allow"},
+    {"from": "tag:ci",  "to": "tag:db", "port": 5432, "expect": "deny"}
+  ]
+}
+```
+
+## Sections
+
+| Section | Ce qu'elle contient |
+|---|---|
+| `groups` | Des noms pour des ensembles de personnes. Un groupe ne peut pas contenir un autre groupe. |
+| `members` | Qui peut ajouter ses propres machines avec l'[authentification unique (SSO)](/guides/sso). |
+| `tag_owners` | Les tags qui existent, et qui peut mettre chacun d'eux sur une machine ajoutée avec l'authentification unique (SSO). |
+| `hosts` | Des noms pour des adresses situées derrière un [routeur de sous-réseau](/guides/subnet-routers). |
+| `auto_approvers` | Les tags dont les machines peuvent proposer des routes ou être des nœuds de sortie sans approbation. |
+| `rules` | Ce qui est autorisé. |
+| `tests` | Ce qui doit être vrai pour que la politique soit enregistrée. |
+
+## Règles [#rules]
+
+Une règle permet à `src` d'ouvrir des connexions vers `dst` sur certains ports, en TCP et en UDP. Elle va dans un seul
+sens : l'autre côté peut répondre, mais pas ouvrir de connexion.
+
+Utilisez soit `ports`, avec une liste de numéros, soit `"all_ports": true`. Donnez un `id` à chaque règle, car c'est le
+nom que vous voyez quand vous vérifiez un accès.
+
+| Sélecteur | Correspond à | `src` | `dst` |
+|---|---|---|---|
+| `*` | Toutes les machines ordinaires | Oui | Oui |
+| `tag:db` | Les machines qui ont ce tag | Oui | Oui |
+| `node:app1` | Une seule machine | Oui | Oui |
+| `user:ana@example.com` | Les machines de cette personne qui n'ont pas de tag | Oui | Oui |
+| `group:dev` | Les machines des personnes du groupe qui n'ont pas de tag | Oui | Non |
+| `host:printer` | Une adresse derrière un routeur de sous-réseau | [Depuis un bureau](/guides/site-to-site) | Oui |
+| `10.20.0.0/24` | Un réseau derrière un routeur de sous-réseau | [Depuis un bureau](/guides/site-to-site) | Oui |
+| `autogroup:internet` | Internet, via un nœud de sortie | Non | Oui |
+
+Une machine qui a un tag ne compte plus parmi celles de son propriétaire. Un serveur qu'Ana a ajouté avec `tag:db`
+n'obtient pas les permissions d'Ana.
+
+## Appliquer une modification [#apply-a-change]
+
+Dans le panel, **Access → Policy** montre qui gagne ou perd un accès avant que vous enregistriez.
+
+Avec la CLI, [connectez-vous d'abord](/reference/cli#sign-in), puis :
+
+```sh
+relnet acl validate -f policy.jsonc    # runs the tests and shows what changes
+relnet acl set -f policy.jsonc
+```
+
+Retirer des personnes de `members` désactive aussi leurs machines. `validate` en donne la liste, et `set` demande
+d'abord confirmation.
+
+## Vérifier un accès [#check-an-access]
+
+```sh
+relnet access check -from node:app1 -to node:db1 -port 5432
+```
+
+La commande répond en donnant la raison. Son code de sortie est 0 quand la connexion est autorisée et 1 quand elle est
+refusée.
+
+## Revenir à une version antérieure [#go-back-to-an-earlier-version]
+
+Chaque modification crée une nouvelle version :
+
+```sh
+relnet acl versions
+relnet acl rollback 3
+```
+
+## Garder la politique dans Git [#keep-the-policy-in-git]
+
+Créez un jeton d'API dans **Settings → API tokens** et stockez-le comme secret dans votre CI. Validez à chaque pull
+request, et appliquez sur la branche principale :
+
+```sh
+export RELNET_API=https://relnet.example.com
+export RELNET_API_TOKEN="$RELNET_TOKEN"     # your CI secret
+
+relnet acl validate -f policy.jsonc         # on pull requests
+relnet acl set -f policy.jsonc -yes         # on the main branch
+```
+
+`-yes` est nécessaire, car il n'y a pas de terminal pour demander confirmation. Cette option accepte aussi la
+désactivation des machines des personnes qui ne sont plus membres. Relisez donc la sortie de `validate` avant de
+fusionner.

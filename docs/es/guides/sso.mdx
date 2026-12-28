@@ -1,0 +1,102 @@
+---
+title: Inicio de sesión único (SSO)
+description: >-
+  Permite que la gente añada máquinas y use la CLI con tu proveedor de
+  identidad, mediante OpenID Connect.
+---
+relnet funciona con cualquier proveedor de OpenID Connect, como Google Workspace, Microsoft Entra ID, Okta o Keycloak.
+La gente lo usa para añadir sus máquinas, y los administradores para iniciar sesión en la CLI.
+
+:::note
+El panel web usa cuentas locales, con un correo y una contraseña. Consulta [Usuarios y roles](/guides/users).
+:::
+
+## Configúralo [#set-it-up]
+
+<Steps>
+<Step title="Crea la aplicación en tu proveedor">
+
+Crea una aplicación web con esta dirección de redirección:
+
+```txt
+https://relnet.example.com/v1/auth/oidc/callback
+```
+
+Copia el ID de cliente y el secreto de cliente.
+
+</Step>
+<Step title="Guarda el secreto en el servidor">
+
+Guarda el secreto en un archivo llamado `oidc-secret` e instálalo donde solo relnet pueda leerlo:
+
+```sh
+sudo install -m 0640 -g relnet oidc-secret /etc/relnet/oidc-secret
+rm oidc-secret
+```
+
+</Step>
+<Step title="Añade las opciones">
+
+[Añade estas opciones](/operate/control-server#change-its-options) al servidor de control, en la misma línea que las
+demás:
+
+```txt
+-public-url https://relnet.example.com -oidc-issuer https://accounts.google.com -oidc-client-id YOUR_CLIENT_ID -oidc-client-secret-file /etc/relnet/oidc-secret -oidc-admin you@example.com -oidc-allowed-domain example.com
+```
+
+Omite `-public-url` si ya está puesta.
+
+</Step>
+<Step title="Di quién puede añadir máquinas">
+
+En la [política](/guides/policy), inclúyelos en `members`:
+
+```jsonc
+"groups":  {"group:dev": ["user:ana@example.com"]},
+"members": ["group:dev"]
+```
+
+La red debe usar la política `grants`. En una red `open`, nadie puede añadir una máquina iniciando sesión, porque
+tendría acceso a todo.
+
+</Step>
+</Steps>
+
+## Añade una máquina [#add-a-machine]
+
+Ahora, **Add machine → Client device** en el panel te da un comando que inicia sesión en lugar de pedir una clave:
+
+```sh
+sudo relnet up -control https://relnet.example.com -login -network acme
+```
+
+Muestra un enlace y un código. Comprueba que la página muestra el mismo código antes de confirmar.
+
+## Inicia sesión en la CLI [#sign-in-to-the-cli]
+
+Las personas incluidas en `-oidc-admin` obtienen un token de administrador que dura 12 horas:
+
+```sh
+export RELNET_API=https://relnet.example.com
+relnet login
+```
+
+## Usa los grupos del proveedor [#use-the-providers-groups]
+
+Si tu proveedor envía los grupos de cada persona, úsalos dentro de un grupo de la política con `idp:`:
+
+```jsonc
+"groups": {"group:dba": ["idp:database-admins"]}
+```
+
+- Los grupos se leen del claim `groups`. Usa `-oidc-groups-claim` si tiene otro nombre.
+- Algunos proveedores necesitan un scope para enviarlos: `-oidc-extra-scope groups`.
+- relnet vuelve a pedirlos cada hora. Cuando alguien sale del grupo, o se desactiva su cuenta en el proveedor, sus
+  máquinas se desactivan.
+- La comprobación de cada hora necesita un token de actualización. Google solo lo da con
+  `-oidc-auth-param access_type=offline -oidc-auth-param prompt=consent`.
+
+## Cuando caduca la clave de una máquina [#when-a-machines-key-expires]
+
+Una máquina añadida iniciando sesión debe volver a iniciar sesión cada 180 días. Cámbialo con
+`relnet network update acme -human-key-expiry 90d`, o con `off`.

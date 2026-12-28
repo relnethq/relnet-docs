@@ -1,0 +1,55 @@
+---
+title: Qu'est-ce que relnet ?
+description: >-
+  Un réseau privé auto-hébergé pour vos machines, votre équipe et vos agents IA,
+  basé sur WireGuard.
+sidebar:
+  label: Introduction
+  order: 1
+---
+relnet relie vos serveurs, vos ordinateurs portables et vos agents IA dans un réseau privé que vous gérez vous-même.
+WireGuard chiffre et transporte les paquets. relnet s'occupe de tout le reste : les clés, les adresses IP, la traversée
+de NAT, le DNS, les règles d'accès et les accès qui expirent d'eux-mêmes.
+
+Vous faites tourner un serveur de contrôle, vous installez un binaire sur chaque machine, et vous gérez le tout depuis
+un panneau web, une CLI ou une API.
+
+:::note
+relnet est en bêta. Attendez-vous à des changements incompatibles entre les versions.
+:::
+
+<CardGroup cols={2}>
+  <Card title="Démarrage rapide" icon="rocket" href="/quickstart">
+    Installez le serveur de contrôle et connectez deux machines.
+  </Card>
+  <Card title="Comment ça marche" icon="network" href="/concepts">
+    Les composants, et ce qui se passe quand deux machines communiquent.
+  </Card>
+  <Card title="Politique d'accès" icon="shield" href="/guides/policy">
+    Décidez qui accède à quoi, et testez vos règles avant de les appliquer.
+  </Card>
+  <Card title="Accès temporaire" icon="clock" href="/guides/temporary-access">
+    Donnez à un agent IA l'accès à un seul port pendant deux heures.
+  </Card>
+</CardGroup>
+
+## Ce que fait relnet [#what-it-does]
+
+- **Connecte les machines derrière un NAT** sans aucun port ouvert, en direct quand c'est possible et par un relais intégré sinon.
+- **Contrôle les accès** avec des tags, des groupes, des tests, un historique des versions et le retour à une version précédente.
+- **Donne des accès temporaires** qui se ferment d'eux-mêmes, y compris les connexions ouvertes.
+- **Donne un nom à chaque machine** : `app1.relnet` fonctionne depuis n'importe quel point du réseau.
+- **Atteint d'autres réseaux** grâce aux routeurs de sous-réseau et aux nœuds de sortie.
+- **Reconnaît les personnes** : des comptes locaux avec invitations et rôles, ou l'authentification unique (SSO) avec n'importe quel fournisseur OpenID Connect.
+
+## Plateformes et limites [#platforms-and-limits]
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Serveur de contrôle | Oui | Pour le développement | Non |
+| Machines | Oui | Oui | Pas encore |
+| Routeur de sous-réseau et nœud de sortie | Oui | Bêta, IPv4 uniquement | Non |
+
+- Chaque serveur de contrôle gère un seul réseau.
+- L'agent a besoin des droits root, car il crée une interface réseau.
+- `amd64` et `arm64` sont tous deux pris en charge.
