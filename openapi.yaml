@@ -7,7 +7,7 @@ info:
     Control plane of relnet, a management layer on top of WireGuard: it hands
     out IPs, distributes public keys and peer lists, and expires nodes and
     access grants, so nobody edits WireGuard configs by hand. Everything the
-    CLI (and the future web panel) does goes through this API. The only
+    CLI and the web panel do goes through this API. The only
     endpoint that is not for clients is the link between control instances
     (`GET /v1/cluster/relay`, 0.8.0): it is documented here, marked
     `x-relnet-internal: true`, and authenticated with the cluster key, not
@@ -63,7 +63,7 @@ info:
 
     Each network has a `policy`:
 
-    - `open` (default, the M1 behaviour): every regular node sees every
+    - `open` (default): every regular node sees every
       other regular node, with all ports allowed both ways. Nodes that
       joined with an access join key (identity subjects such as
       `agent:deploy-bot`) are always restricted: they only see the targets
@@ -100,7 +100,7 @@ info:
     only works for peers that are directly reachable. Agents that do NAT
     traversal (below) also publish `discovered_endpoints` (their STUN mapping
     and LAN addresses), which the server merges into the same list. Peers
-    without a `probe_key` (kernel WireGuard, M2 agents) try endpoints in order
+    without a `probe_key` (kernel WireGuard) try endpoints in order
     and let WireGuard roaming take over once a handshake succeeds.
 
     ## NAT traversal
@@ -111,11 +111,11 @@ info:
     WireGuard packets) and moves to direct UDP when hole punching works; if
     both NATs are symmetric (or UDP is blocked) it stays on the relay. A peer
     that advertised an endpoint with `-endpoint` is tried directly first and
-    falls back to the relay (as in M2, plus the fallback). Connectivity never
+    falls back to the relay. Connectivity never
     depends on the timing of the punch.
 
     - **Relays** are listed in the network map (`relays`); an empty list
-      means no relay and no STUN, and agents behave as in M2. A relay `url`
+      means no relay and no STUN, and agents only connect directly. A relay `url`
       may be relative (`/v1/relay`): it is resolved against the control URL
       the agent uses, and agents only connect to relays on the same host as
       the control server (the node key is never sent elsewhere).
@@ -136,7 +136,8 @@ info:
       server from the authenticated node key. Revoking a grant or removing a
       node also cuts its relay path.
     - The wire protocol (relay frames, probes, STUN subset, UDP demux) is
-      specified in `docs/PROTOCOL-M3.md`.
+      specified in the [relay and probe
+      protocol](https://github.com/relnethq/relnet/blob/main/docs/PROTOCOL-M3.md) (in Spanish).
     ## Network map: long-poll
 
     `GET /v1/self/netmap?since=<version>&wait=<seconds>` returns at once if
@@ -195,7 +196,8 @@ info:
     Aliases (`PUT /v1/networks/{network}/dns`) point a name under the suffix
     to `node:<name>`. The suffix is `mesh` by default; `.mesh` is not a
     reserved TLD, so production servers should use `-dns-suffix internal`
-    (reserved for private use). Details in `docs/PROTOCOL-M4.md`.
+    (reserved for private use). Details in the
+    [DNS protocol](https://github.com/relnethq/relnet/blob/main/docs/PROTOCOL-M4.md) (in Spanish).
 
     ## ACL policy
 
@@ -266,7 +268,7 @@ info:
     as the provider's email verification; an email that reappears with a
     different `sub` is refused (`user_email_conflict`) until an admin acts.
 
-    ## Subnet routes and exit nodes (M5)
+    ## Subnet routes and exit nodes (0.6.0)
 
     A Linux node may offer IPv4 prefixes behind it (`advertised_routes` in
     register or `PATCH /v1/self`; `0.0.0.0/0` = exit node). An admin
@@ -281,9 +283,9 @@ info:
     of what it may reach and what is approved; the router gets matching
     `Rule.dst`/`internet` in `allowed_in` and filters what it forwards.
     Nodes that did not announce the `routes` capability get none of these
-    fields: their map is the M4 one. Details in `docs/PROTOCOL-M5.md`.
+    fields.
 
-    ## Disabled nodes (M5.1)
+    ## Disabled nodes (0.7.0)
 
     A node can be **disabled**: it stays registered (same ID, IP, name and
     keys; it may keep polling, rotate and renew its key) but leaves the
@@ -313,9 +315,9 @@ info:
     with `409 not_member` while the node's SSO owner is not in the members
     of the network's ACL (nodes without an owner, and networks without an
     ACL, enable freely). Both endpoints are idempotent; changes emit
-    `node.disabled` / `node.enabled`. Details in `docs/PROTOCOL-M51.md`.
+    `node.disabled` / `node.enabled`.
 
-    ## Several control instances (M5)
+    ## Several control instances (0.6.0)
 
     With a PostgreSQL `-db`, several `relnet control` share the database
     behind a load balancer; every instance serves the whole API. A leader
@@ -324,7 +326,7 @@ info:
     retried; a request that keeps losing gets `503 db_busy` (retry it).
     `GET /healthz` (no authentication) is for the load balancer.
 
-    ## Relay mesh (M6)
+    ## Relay mesh (0.8.0)
 
     With several instances every instance serves `/v1/relay` to the agents
     that land on it. When the destination of a packet is connected to
@@ -335,17 +337,17 @@ info:
     nonce). The instance that delivers authorizes the packet again; a
     forwarded packet is never forwarded twice. Agents do not change: they
     keep using the relay of the control's host (the load balancer).
-    Instances that do not announce `relay_mesh` (M5.1) make every instance
-    fall back to the M5 behaviour (proxy to the leader) until all live
+    Instances that do not announce `relay_mesh` (before 0.8.0) make every instance
+    fall back to proxying to the leader until all live
     instances announce it. `GET /v1/server/relay` shows the mode and the
-    links. Details in `docs/PROTOCOL-M6.md`.
+    links.
 
-    ## LAN ingress (M6)
+    ## LAN ingress (0.8.0)
 
     A subnet router may let machines of its LAN (without relnet) open
     connections to mesh nodes. Both sides opt in: the router announces
     `lan_ingress` prefixes (each one of its `advertised_routes`; `422
-    lan_ingress_not_advertised` otherwise; the M6 agent marks the routes
+    lan_ingress_not_advertised` otherwise; the agent marks the routes
     that contain its `-lan-ingress` prefixes and itself opens only those)
     and the ACL names the LAN source (`src: ["host:printer"]` or a CIDR).
     A LAN source must lie inside an approved route of the network (`422
@@ -357,7 +359,7 @@ info:
     destination sees the router's mesh IP (SNAT). Destinations are nodes
     only, TCP and UDP. Linux routers only in this version.
 
-    ## DNS forwarding (M6)
+    ## DNS forwarding (0.8.0)
 
     Routers and exit nodes with the `dns_forward` capability forward DNS
     queries for their peers. **Split DNS**: the network's `upstreams`
@@ -370,7 +372,7 @@ info:
     gives them its port 53: the control adds an `In` rule with `source:
     dns` (`Rule.source`) for each of them.
 
-    ## Identity provider group refresh (M6)
+    ## Identity provider group refresh (0.8.0)
 
     With `-oidc-groups-refresh` (default `1h`) the control keeps the
     provider's refresh token of each person (sealed with the master key,
@@ -382,7 +384,7 @@ info:
     `idp_user_inactive` and revokes their `relnet login` tokens. Temporary
     provider errors never change anything (`user.groups_refresh_failed`).
 
-    ## IPv6 (M6)
+    ## IPv6 (0.8.0)
 
     A network may turn IPv6 on (`PATCH /v1/networks/{network}` with
     `ipv6: true`; off by default). The installation has a random ULA /48,
@@ -391,34 +393,33 @@ info:
     Addresses, AAAA records, IPv6 rules and routes only reach nodes that
     announce the `ipv6` capability, and only for peers that announce it
     too; a rule applies to both families. `advertised_routes` take IPv6
-    prefixes (`::/0` = IPv6 exit node, NAT66; an M6 exit node on Linux
+    prefixes (`::/0` = IPv6 exit node, NAT66; an exit node on Linux
     with global IPv6 announces it with `-advertise-exit-node`). IPv6
     Internet excludes ULA, link-local, multicast, loopback and
     documentation (`2001:db8::/32`).
 
-    ## Capabilities and compatibility (M6)
+    ## Capabilities and compatibility (0.8.0)
 
-    M6 agents announce `ipv6`, `lan_ingress` and `dns_forward` besides
+    Agents announce `ipv6`, `lan_ingress` and `dns_forward` besides
     `routes`. A node without one of them gets none of the fields behind it:
     without `ipv6` no `ip6`, `/128`, IPv6 prefix, `Network.ipv6` or AAAA;
     without `lan_ingress` no `Rule.src_lan`; without `dns_forward` no
-    `NetMapDns.forward`/`serve`/`exit_dns` nor `Peer.dns_forwarder`. An
-    M5.1 agent gets the M5.1 map byte for byte.
+    `NetMapDns.forward`/`serve`/`exit_dns` nor `Peer.dns_forwarder`.
+    Agents from before 0.8.0 get the same map as before.
 
-    M7 agents also announce `lan_src`. Without it a node gets no
+    Since 0.9.0 agents also announce `lan_src`. Without it a node gets no
     `Rule.keep_src`, `Peer.return_routes`, `Peer.site_routes`, no
     `allowed_in` rule with `src_lan` and no rule with `src_lan` together
-    with `dst`: an M6 agent gets the M6 map byte for byte (and, where the
-    source IP would be kept, the router masquerades as in M6).
+    with `dst`; where the source IP would be kept, the router masquerades.
 
-    M8 agents may announce three more, each on its own: `self_update` (the
+    Since 0.11.0 agents may announce three more, each on its own: `self_update` (the
     agent runs under a supervisor, `relnet service install`, and can replace
     its own binary): without it no `NetMap.update`; `lan_src6`: without it
     (or without `ipv6`) no IPv6 prefix in `Rule.src_lan`,
     `Peer.return_routes` nor `Peer.site_routes`; `via6`: without it (or
     without `ipv6`) no `NetMap.via`, `NetMapDns.via`, `Peer.via_routes` nor
     `Rule.dst` inside the via /64. A rule that would lose its whole `dst` or
-    `src_lan` is left out. An M7 agent gets the M7 map byte for byte.
+    `src_lan` is left out.
 
     ## Signed releases and agent updates (0.11.0)
 
@@ -472,7 +473,7 @@ info:
     mesh IP of whoever connects, and mesh nodes with `lan_src` see the
     LAN address of a machine connecting from that LAN (`Rule.keep_src`;
     they answer through the router: `Peer.return_routes`). Without
-    `lan_src` on either side the router masquerades as in M6. The exit
+    `lan_src` on either side the router masquerades. The exit
     node always masquerades. Site-to-site: an ACL rule whose `src` is
     inside a LAN of one router (approved, primary, with `lan_ingress`) and
     whose `dst` is inside a LAN of another router (approved, primary) lets
@@ -627,7 +628,7 @@ info:
       `User.role` may now be a custom role's id. A request that changes
       something is authorized again once its body has arrived, and an event
       long-poll when an event wakes it.
-    - **0.11.0** (M8): signed releases and agent updates
+    - **0.11.0**: signed releases and agent updates
       (`Node.update`, `Node.update_blocked`, `Network.auto_update`,
       `POST`/`DELETE .../nodes/{id}/update`, `GET /v1/self/update/binary`,
       `SelfUpdate.update_status`, `NetMap.update`, `Release.manifest`,
@@ -656,7 +657,7 @@ info:
       network per server: `relnet control` refuses a second
       `POST /v1/networks` with `409 network_limit` (a database that
       already holds several keeps them).
-    - **0.9.0** (M7): inventory (`agent_version`, `os` and `snat_routes`
+    - **0.9.0**: inventory (`agent_version`, `os` and `snat_routes`
       in register/`PATCH /v1/self`; `Node.agent_version`, `Node.os`,
       `Node.update_available`, `Node.managed_by`,
       `AuthKey.created_by`, `GET /v1/server/release`), source IP and
@@ -669,7 +670,7 @@ info:
     - **0.8.1**: `idp_groups_stale` is only given when the periodic
       group refresh is off (`-oidc-groups-refresh 0`); `Problem.code`
       `ipv6_disabled`, never returned, is removed.
-    - **0.8.0** (M6): relay mesh (`GET /v1/cluster/relay`, internal;
+    - **0.8.0**: relay mesh (`GET /v1/cluster/relay`, internal;
       `GET /v1/server/relay`; `Instance.capabilities`, `Instance.relay`),
       LAN ingress (`lan_ingress` in register/`PATCH /v1/self`,
       `NodeRoutes.lan_ingress`, `Rule.src_lan`, ACL `src` with `host:` and
@@ -694,7 +695,7 @@ info:
     - **0.7.1**: `nodes/{id}` accepts the node name everywhere (`PATCH`,
       `.../rotate` and `.../renew` took only the id); doc fixes
       (`Route.online` is `last_seen_at` only, the relay does not count).
-    - **0.7.0** (M5.1): disabled nodes. `Node.disabled`,
+    - **0.7.0**: disabled nodes. `Node.disabled`,
       `NetMap.disabled`, `POST .../nodes/{id}/disable` and `.../enable`,
       `?disable_nodes=true` on `PUT .../acl` and `POST .../acl/rollback`,
       `409 members_have_nodes` (`Problem.nodes_to_disable`),
@@ -704,15 +705,15 @@ info:
       `Idempotency-Key` request fingerprint now includes the query string.
       Additive, except that an ACL change that takes people with nodes out
       of members now needs the confirmation.
-    - **0.6.0** (M5): subnet routes and exit nodes (`Node.capabilities`,
+    - **0.6.0**: subnet routes and exit nodes (`Node.capabilities`,
       `Node.routes`, `Peer.routes`, `Peer.exit_node`, `Rule.dst`,
       `Rule.internet`, routes endpoints), ACL `hosts`, `auto_approvers`,
       `idp:` group members, `User.groups`, `user.updated`, DNS `search`
       and `tag_names`, `NetMapDns.search`, `/v1/server/instances`,
       `/healthz`, `db_busy`. All additive.
-    - **0.5.0** (M4 with SSO): this file said 0.4.0 by mistake; the M4
-      release that added SSO is 0.5.0.
-    - **0.4.0** (M4 without SSO), **0.3.0** (M3), earlier: M1-M2.
+    - **0.5.0**: single sign-on.
+    - **0.4.0**: DNS, ACL and key rotation.
+    - **0.3.0**: NAT traversal.
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -738,17 +739,17 @@ tags:
   - name: webhooks
     description: Signed delivery of a network's events to an HTTP endpoint.
   - name: dns
-    description: Internal DNS (M4) — aliases; the zone itself travels in the network map.
+    description: Internal DNS — aliases; the zone itself travels in the network map.
   - name: acl
-    description: Versioned ACL documents of a network (M4).
+    description: Versioned ACL documents of a network.
   - name: keys
-    description: Key rotation and key expiry of nodes (M4).
+    description: Key rotation and key expiry of nodes.
   - name: sso
-    description: Single sign-on with an OpenID Connect provider (M4).
+    description: Single sign-on with an OpenID Connect provider.
   - name: routes
-    description: Subnet routes and exit nodes (M5).
+    description: Subnet routes and exit nodes.
   - name: cluster
-    description: Control instances sharing a PostgreSQL database (M5).
+    description: Control instances sharing a PostgreSQL database.
   - name: accounts
     description: Self-hosted login — local accounts, sessions, setup, invitations (0.10.0) and roles (0.12.0).
   - name: me
@@ -1147,7 +1148,7 @@ paths:
 
         Target is `node:<name>` (must exist; `address` is returned),
         `tag:<tag>`, and since 0.6.0 `host:<name>` (an ACL `hosts` entry) or
-        `cidr:<IPv4 prefix>`, reached through an approved subnet route (Q14).
+        `cidr:<IPv4 prefix>`, reached through an approved subnet route.
         The subject rules above do not depend on the target: an identity
         subject gets a join key whatever the target. Grants are enforced by the agents as described in
         "Network policy and rules"; see `effective` and `warnings` for grants
@@ -1401,7 +1402,7 @@ paths:
         `send{dst, packet}` (client → server), `recv{src, packet}` (server →
         client; `src` is set by the server), `ping`/`pong`, `peer_gone{key,
         reason}` and `close{reason}`. The full format, limits and test
-        vectors are in `docs/PROTOCOL-M3.md`.
+        vectors are in the [relay protocol](https://github.com/relnethq/relnet/blob/main/docs/PROTOCOL-M3.md) (in Spanish).
 
         A node has at most one relay connection: a new one replaces the old.
         Packets are forwarded only to nodes of the same network that see the
@@ -1462,7 +1463,7 @@ paths:
         "503":
           description: |
             The relay is disabled or shutting down (`relay_disabled`), or at
-            its connection limit (`relay_full`). With several instances (M5),
+            its connection limit (`relay_full`). With several instances,
             `relay_unavailable`: no leader came up within 20 s, or this
             instance cannot proxy to the leader (no `-cluster-url`, or a
             request already proxied once). Agents retry with backoff.
@@ -1915,7 +1916,7 @@ paths:
     post:
       tags: [nodes]
       operationId: disableNode
-      summary: Disable a node (M5.1)
+      summary: Disable a node
       description: |
         Takes the node out of the network without deleting it (reason
         `admin`): every map drops it at once, its own map is emptied
@@ -1940,7 +1941,7 @@ paths:
     post:
       tags: [nodes]
       operationId: enableNode
-      summary: Enable a disabled node (M5.1)
+      summary: Enable a disabled node
       description: |
         Puts a disabled node back in the network (whatever disabled it) and
         emits `node.enabled`. Refused with `409 not_member` while the
@@ -2501,7 +2502,7 @@ paths:
         (groups emptied, nodes disabled with `idp_user_inactive`, `relnet
         login` tokens revoked) and the answer is still `200` with the
         updated user. `409 no_refresh_token`: there is no refresh token
-        (the person signed in before M6, refresh is off, or the provider
+        (the person signed in before 0.8.0, refresh is off, or the provider
         gave none). `502 idp_unavailable`: the provider did not answer or
         failed temporarily; nothing changed. `503 db_busy`: another refresh
         of this user (the leader's sweep or another call) is in flight; try
@@ -2618,7 +2619,7 @@ paths:
       description: |
         `mode`: `mesh` when every live instance announces `relay_mesh`
         (each instance relays its own agents and forwards to the others over
-        links), `leader` otherwise (M5: only the leader relays, the others
+        links), `leader` otherwise (only the leader relays, the others
         proxy to it). With SQLite: one instance, `mesh`, no links.
       responses:
         "200":
@@ -2666,7 +2667,7 @@ paths:
         to carry relay packets and presence between them: an HTTP/1.1
         Upgrade to WebSocket with subprotocol `relnet-cluster-relay.v1`.
         Authentication (`clusterAuth`) is checked before switching protocols.
-        Frames and rules in `docs/PROTOCOL-M6.md` ("Relay mesh").
+        Frames and rules in the [relay mesh protocol](https://github.com/relnethq/relnet/blob/main/docs/PROTOCOL-M6.md) (in Spanish).
       security:
         - clusterAuth: []
       parameters:
@@ -3366,7 +3367,7 @@ components:
       description: |
         Between control instances only (0.8.0): `Relnet-Cluster
         <id>.<ts>.<nonce>.<mac>`, `mac` = HMAC-SHA256 with a key derived
-        from the master key; see `docs/PROTOCOL-M6.md`.
+        from the master key; see the [relay mesh protocol](https://github.com/relnethq/relnet/blob/main/docs/PROTOCOL-M6.md) (in Spanish).
     session:
       type: apiKey
       in: cookie
@@ -3888,7 +3889,7 @@ components:
               oneOf:
                 - $ref: "#/components/schemas/ProbeKey"
                 - type: "null"
-              description: Null when the node does no NAT traversal (kernel WireGuard, M2 agent).
+              description: Null when the node does no NAT traversal (kernel WireGuard).
             discovered_endpoints:
               type: array
               maxItems: 8
@@ -3906,7 +3907,7 @@ components:
             capabilities:
               type: array
               description: |
-                What the node's agent supports (M5): `routes` = it
+                What the node's agent supports: `routes` = it
                 understands `Peer.routes`, `Peer.exit_node` and
                 `Rule.dst`/`internet`. 0.8.0: `ipv6` (`ip6`, IPv6 allowed
                 IPs, rules and routes, AAAA), `lan_ingress` (`Rule.src_lan`,
@@ -3964,8 +3965,8 @@ components:
               enum: [no_supervisor, no_capability, no_asset, null]
               description: |
                 0.11.0: why this agent cannot be updated from here (null = it
-                can). `no_supervisor`: an M8 agent that is not run by `relnet
-                service`; `no_capability`: an agent before M8 (or one that
+                can). `no_supervisor`: an agent that is not run by `relnet
+                service`; `no_capability`: an agent before 0.11.0 (or one that
                 says nothing); `no_asset`: the latest verified release has no
                 binary for its platform.
     NodeUpdateStatus:
@@ -3995,7 +3996,7 @@ components:
     NodeDisabled:
       type: object
       description: |
-        Why a node is disabled (M5.1): out of every map until an admin
+        Why a node is disabled (0.7.0): out of every map until an admin
         enables it (`POST .../nodes/{id}/enable`).
       required: [at, reason, by]
       properties:
@@ -4041,7 +4042,7 @@ components:
     NodeRoutes:
       type: object
       required: [advertised, approved, primary, lan_ingress, snat, site_id]
-      description: A node's subnet routes (M5), sorted.
+      description: A node's subnet routes, sorted.
       properties:
         advertised: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/RoutePrefix" } }
         approved:
@@ -4138,7 +4139,7 @@ components:
         leader: { type: boolean }
         capabilities:
           type: array
-          description: "0.8.0: what the instance supports (`relay_mesh`); `[]` for M5.1 instances."
+          description: "0.8.0: what the instance supports (`relay_mesh`); `[]` for instances before that."
           items: { type: string, enum: [relay_mesh] }
         relay:
           type: object
@@ -4234,7 +4235,7 @@ components:
           examples: ["agent:deploy-bot", "node:ci-runner", "user:alice@example.com", "host:printer"]
         to:
           type: string
-          description: "`node:<name or id>`; M5 also an IPv4 address, `host:<name>` or `autogroup:internet`; 0.8.0 also an IPv6 address, and a bare name is a node; 0.11.0 also `<IPv4>@site:N`, `host:<name>@site:N` and a via address."
+          description: "`node:<name or id>`; 0.6.0 also an IPv4 address, `host:<name>` or `autogroup:internet`; 0.8.0 also an IPv6 address, and a bare name is a node; 0.11.0 also `<IPv4>@site:N`, `host:<name>@site:N` and a via address."
           examples: ["node:postgres-prod", "host:billing-db"]
         port: { type: integer, minimum: 1, maximum: 65535 }
     AccessCheckResult:
@@ -4244,7 +4245,7 @@ components:
         allowed: { type: boolean }
         via:
           type: [string, "null"]
-          description: M5, the subnet router or exit node (name) the traffic goes through when `to` is behind one.
+          description: 0.6.0, the subnet router or exit node (name) the traffic goes through when `to` is behind one.
         via_routers:
           type: array
           description: |
@@ -4308,13 +4309,13 @@ components:
           items: { $ref: "#/components/schemas/Endpoint" }
         capabilities:
           type: array
-          description: Replaces the node's capabilities (M5); see `Node.capabilities`.
+          description: Replaces the node's capabilities; see `Node.capabilities`.
           items: { type: string }
         advertised_routes:
           type: array
           maxItems: 64
           description: |
-            Replaces the prefixes the node offers (M5, Linux agents; 0.8.0
+            Replaces the prefixes the node offers (Linux agents; 0.8.0
             also macOS, and IPv6 prefixes); `[]` withdraws them all.
             Approvals of prefixes still advertised stay.
           items: { $ref: "#/components/schemas/RoutePrefix" }
@@ -4325,7 +4326,7 @@ components:
             0.8.0 (`lan_ingress` capability, Linux routers): replaces the
             prefixes whose machines may open connections into the mesh
             through this router. Each must be one of `advertised_routes`
-            (`422 lan_ingress_not_advertised`); `[]` withdraws them. The M6
+            (`422 lan_ingress_not_advertised`); `[]` withdraws them. The
             agent sends the advertised routes that contain its
             `-lan-ingress` prefixes and opens only those prefixes itself.
           items: { $ref: "#/components/schemas/RoutePrefix" }
@@ -4404,12 +4405,12 @@ components:
           items: { $ref: "#/components/schemas/Endpoint" }
         capabilities:
           type: array
-          description: What the agent supports (M5); see `Node.capabilities`.
+          description: What the agent supports; see `Node.capabilities`.
           items: { type: string }
         advertised_routes:
           type: array
           maxItems: 64
-          description: Prefixes the node offers (M5); see `SelfUpdate`.
+          description: Prefixes the node offers; see `SelfUpdate`.
           items: { $ref: "#/components/schemas/RoutePrefix" }
         lan_ingress:
           type: array
@@ -4466,13 +4467,13 @@ components:
         dst:
           type: array
           description: |
-            M5, only for nodes with the `routes` capability: the rule is
+            0.6.0, only for nodes with the `routes` capability: the rule is
             about prefixes behind self (a subnet router forwarding to
             them), not self. Absent = self.
           items: { $ref: "#/components/schemas/RoutePrefix" }
         internet:
           type: boolean
-          description: "M5 (`routes` capability only): the peer may use self as exit node. Absent = false."
+          description: "0.6.0 (`routes` capability only): the peer may use self as exit node. Absent = false."
         src_lan:
           type: array
           description: |
@@ -4525,12 +4526,11 @@ components:
                 - $ref: "#/components/schemas/ProbeKey"
                 - type: "null"
               description: |
-                The peer's probe key. `null` = legacy peer (kernel WireGuard
-                or M2 agent): reach it directly only, trying `endpoints` in
-                order as in M2.
+                The peer's probe key. `null` = legacy peer (kernel WireGuard):
+                reach it directly only, trying `endpoints` in order.
             allowed_ips:
               type: array
-              description: WireGuard allowed IPs of the peer. Until M4 always `["<ip>/32"]`; M5 adds `routes`.
+              description: WireGuard allowed IPs of the peer, `["<ip>/32"]` and its `routes`.
               items: { type: string, examples: ["100.71.4.19/32"] }
             allowed_in:
               type: array
@@ -4543,13 +4543,13 @@ components:
             routes:
               type: array
               description: |
-                M5 (`routes` capability only; absent when empty): prefixes
+                0.6.0 (`routes` capability only; absent when empty): prefixes
                 self reaches through this peer, its primary router. Also in
                 `allowed_ips`. Installed only with `relnet up -accept-routes`.
               items: { $ref: "#/components/schemas/RoutePrefix" }
             exit_node:
               type: boolean
-              description: M5 (`routes` capability only; absent = false) self may use this peer as exit node.
+              description: 0.6.0 (`routes` capability only; absent = false) self may use this peer as exit node.
             exit_node_v6:
               type: boolean
               description: "0.8.0 (`ipv6` capability only; absent = false): the exit node also carries IPv6 (`::/0`, NAT66)."
@@ -4610,7 +4610,7 @@ components:
           type: array
           description: |
             Relays and STUN servers to use (one in this version). Empty = no
-            relay and no STUN: connect directly, as in M2.
+            relay and no STUN: connect directly.
           items: { $ref: "#/components/schemas/Relay" }
         dns:
           oneOf:
@@ -4749,8 +4749,8 @@ components:
         target:
           type: string
           description: |
-            `node:<name>` or `tag:<tag>`; M5 also `host:<name>` (ACL `hosts`)
-            and `cidr:<IPv4 prefix>` behind a subnet router (Q14). Whether a
+            `node:<name>` or `tag:<tag>`; 0.6.0 also `host:<name>` (ACL `hosts`)
+            and `cidr:<IPv4 prefix>` behind a subnet router. Whether a
             join key is minted depends only on the subject (see
             `createAccess`).
         ports:
@@ -4849,21 +4849,21 @@ components:
         `node.removed` → Node plus `reason`; `access.*` → Access (no
         `join_key`); `auth_key.*` → AuthKey (no `key`); `webhook.test` →
         `{webhook_id}`; `webhook.disabled` → Webhook. Deleting a network
-        emits only `network.deleted`. M4: `acl.updated` →
+        emits only `network.deleted`. 0.5.0: `acl.updated` →
         `{network_id, version, author}`; `node.key_rotated` → Node plus
         `previous_public_key`; `node.key_expired` → Node;
         `node.key_reuse_detected` → Node plus `kind` and `remote_ip` (a
         retired key was used: possibly stolen); `api_token.rotated` →
         ApiToken; `user.created`/`user.deleted` → User (server-level events,
         `network_id` null; deleting a user also emits `node.removed` for
-        each of their machines). M5: `node.routes_changed` →
+        each of their machines). 0.6.0: `node.routes_changed` →
         `{node, advertised, approved, primary, reason}` with reason
         `advertised`, `approved` or `failover`; `user.updated` →
         `{user, groups_added, groups_removed}` and `server.leader_changed`
         → `{instance_id, epoch}` (both server-level, `network_id` null).
-        M5.1: `node.disabled` → Node (with `disabled`) and `node.enabled`
+        0.7.0: `node.disabled` → Node (with `disabled`) and `node.enabled`
         → Node (`disabled` null).
-        M5.1: `api_token.reset` → ApiTokenResetData (server-level,
+        0.7.0: `api_token.reset` → ApiTokenResetData (server-level,
         `network_id` null; `relnet control reset-admin-token` revoked every
         server admin token and created a new one).
         0.8.0: `auth_key.rotated` → AuthKeyRotatedData; `api_token.created`
@@ -5119,10 +5119,10 @@ components:
           items: { $ref: "#/components/schemas/DnsAlias" }
         search:
           type: boolean
-          description: M5 (default false) agents add the suffix as a search domain, so `db` resolves as `db.mesh`.
+          description: 0.6.0 (default false) agents add the suffix as a search domain, so `db` resolves as `db.mesh`.
         tag_names:
           type: boolean
-          description: M5 (default true) `<tag>.tag.<suffix>` answers the visible nodes with that tag.
+          description: 0.6.0 (default true) `<tag>.tag.<suffix>` answers the visible nodes with that tag.
         upstreams:
           type: array
           maxItems: 32
@@ -5203,7 +5203,7 @@ components:
         records: { type: array, items: { $ref: "#/components/schemas/DnsRecord" } }
         search:
           type: array
-          description: M5 (absent = none) search domains for short names.
+          description: 0.6.0 (absent = none) search domains for short names.
           items: { type: string }
         forward:
           type: array
@@ -5255,7 +5255,7 @@ components:
         with `all_ports`), TCP and UDP, one-way. Selectors: `*` (every
         regular node), `tag:<tag>`, `node:<name>`, `user:<email>` (that
         person's untagged SSO machines), and in `src` also `group:<name>`.
-        M5: `dst` also takes `host:<name>` (see `hosts`), an IPv4 CIDR and
+        0.6.0: `dst` also takes `host:<name>` (see `hosts`), an IPv4 CIDR and
         `autogroup:internet` (exit nodes). 0.8.0: `src` also takes
         `host:<name>` or a CIDR inside an approved, primary `lan_ingress`
         prefix of a router (LAN machines into the mesh; `dst` then only
@@ -5306,23 +5306,23 @@ components:
       additionalProperties: false
       description: |
         Strict JSON, at most 256 KiB, 1000 rules, 200 groups and 500 tests.
-        Grammar and semantics in `docs/PROTOCOL-M4.md`.
+        Grammar and semantics in the [ACL protocol](https://github.com/relnethq/relnet/blob/main/docs/PROTOCOL-M4.md) (in Spanish).
       properties:
         groups:
           type: object
           description: |
-            `"group:<name>"` → members (`user:<email>`; M5 also
+            `"group:<name>"` → members (`user:<email>`; 0.6.0 also
             `idp:<provider group>`, exact and case-sensitive); no nesting.
           additionalProperties: { type: array, items: { type: string } }
         hosts:
           type: object
           maxProperties: 500
-          description: 'M5: `"host:<name>"` → an IPv4 prefix behind a subnet router (outside 100.64.0.0/10); 0.8.0 also IPv6.'
+          description: '0.6.0: `"host:<name>"` → an IPv4 prefix behind a subnet router (outside 100.64.0.0/10); 0.8.0 also IPv6.'
           additionalProperties: { type: string }
         auto_approvers:
           type: object
           additionalProperties: false
-          description: M5, approves advertised routes without an admin, by `tag:` only.
+          description: 0.6.0, approves advertised routes without an admin, by `tag:` only.
           properties:
             routes:
               type: object
@@ -5424,7 +5424,7 @@ components:
             0.6.0: the warnings the document would have once in force (see
             `Acl.warnings`), e.g. `idp_groups_stale` when it uses `idp:`
             groups and the network's `human_key_expiry` is over 30 days or
-            off (Q9). Filled by validate; empty in a 422.
+            off. Filled by validate; empty in a 422.
           items: { $ref: "#/components/schemas/Warning" }
         nodes_to_disable:
           type: array
@@ -5488,12 +5488,12 @@ components:
         last_login_at: { type: [string, "null"], format: date-time }
         groups:
           type: array
-          description: M5, the provider groups of the last sign-in (`-oidc-groups-claim`).
+          description: 0.6.0, the provider groups of the last sign-in (`-oidc-groups-claim`).
           items: { type: string }
         groups_updated_at:
           type: [string, "null"]
           format: date-time
-          description: M5, when `groups` last changed, or when the provider first sent groups (even an empty list); null = never seen.
+          description: 0.6.0, when `groups` last changed, or when the provider first sent groups (even an empty list); null = never seen.
         groups_source:
           type: string
           enum: [login, refresh]
@@ -5826,7 +5826,7 @@ components:
       type: object
       required: [network, public_key]
       additionalProperties: false
-      description: "`RegisterRequest` without `ephemeral`/`ttl` (SSO machines are persistent, Q37) plus:"
+      description: "`RegisterRequest` without `ephemeral`/`ttl` (SSO machines are persistent) plus:"
       properties:
         network: { type: string, description: Network ID or name. }
         tags:

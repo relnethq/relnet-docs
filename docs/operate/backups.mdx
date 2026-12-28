@@ -3,7 +3,7 @@ title: Backups
 description: What to copy, and how to move the control server to another machine.
 ---
 
-Everything is in `/var/lib/relnet-control`: the database, its key and the certificates.
+The database, its key and the certificates are in `/var/lib/relnet-control`. The options are in `/etc/relnet`.
 
 :::warning
 Keep `relnet.key` together with the database. Without it, the stored secrets cannot be decrypted. Whoever has both
@@ -12,9 +12,10 @@ controls the network, so store the copy encrypted.
 
 ## Make a copy
 
-Stop the server for a moment, so the copy is complete:
+Stop the server for a moment, so the copy is complete. The first line creates the file so that only root can read it:
 
 ```sh
+sudo install -m 600 /dev/null relnet-backup.tar.gz
 sudo systemctl stop relnet-control
 sudo tar -czf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
 sudo systemctl start relnet-control
@@ -22,22 +23,55 @@ sudo systemctl start relnet-control
 
 Machines with a direct connection keep talking in the meantime. Those that use the relay reconnect when it starts.
 
+Keep the copy on another machine.
+
 ## Restore, or move to another server
 
-1. On the new server, install relnet with the same domain and the same `--tls` mode. Do not open the setup link.
-2. Replace its data with the copy:
+<Steps>
+  <Step title="Stop the old server">
 
-   ```sh
-   sudo systemctl stop relnet-control
-   sudo mv /var/lib/relnet-control /var/lib/relnet-control.new
-   sudo tar -xzf relnet-backup.tar.gz -C / var/lib/relnet-control
-   sudo chown -R relnet:relnet /var/lib/relnet-control
-   sudo systemctl start relnet-control
-   ```
+If it still works, turn it off for good and then make the copy, without the last line:
 
-3. Point the domain to the new server. The machines reconnect by themselves.
-4. If you had changed the options, copy them from `etc/relnet/control.env` in the backup.
+```sh
+sudo systemctl disable --now relnet-control
+```
 
-With Let's Encrypt, the certificate comes in the copy, so the new server can start before you change the domain.
+:::warning
+Do not skip this. While the old server is on, the machines stay connected to it, even after you change the domain.
+:::
+
+  </Step>
+  <Step title="Install relnet on the new server">
+
+Use the same domain, the same `--tls` mode, and the same version or a newer one. Do not open the setup link.
+
+With Let's Encrypt, the installer warns that there is no certificate yet, because the domain still points to the old
+server. That is fine: the certificate comes in the copy.
+
+  </Step>
+  <Step title="Replace its data with the copy">
+
+```sh
+sudo systemctl stop relnet-control
+sudo mv /var/lib/relnet-control /var/lib/relnet-control.new
+sudo tar -xzf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
+sudo chown -R relnet:relnet /var/lib/relnet-control
+sudo systemctl start relnet-control
+```
+
+  </Step>
+  <Step title="Point the domain to the new server">
+
+The machines reconnect by themselves when they see the change in the DNS. Sign in with your usual account, and check
+in **Machines** that they are back.
+
+Then delete what the installer had created:
+
+```sh
+sudo rm -r /var/lib/relnet-control.new
+```
+
+  </Step>
+</Steps>
 
 If you use PostgreSQL, back it up with its own tools, and keep `relnet.key` with it.
