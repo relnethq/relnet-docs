@@ -1,0 +1,79 @@
+---
+title: Subnet routers
+description: Reach printers, databases and other devices that cannot run relnet.
+---
+
+A subnet router is a machine in the network that gives the others access to a network next to it, such as an office
+LAN or a VPC. Linux is supported. macOS is in beta, with IPv4 only.
+
+<Steps>
+  <Step title="Offer the network">
+
+On a machine that is not in relnet yet, add the option to the install command:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name office-router -- -advertise-routes 10.20.0.0/24
+```
+
+On one that already is:
+
+```sh
+sudo relnet set -advertise-routes 10.20.0.0/24
+```
+
+  </Step>
+  <Step title="Approve it">
+
+In the panel, go to **Routing → Routes**. Or use the CLI:
+
+```sh
+relnet routes approve office-router 10.20.0.0/24
+```
+
+You can skip this step for machines with a tag, with `auto_approvers` in the [policy](/guides/policy).
+
+  </Step>
+  <Step title="Allow it">
+
+A route needs a rule, even in an `open` network. Name the device in `hosts` and use it in a rule:
+
+```jsonc
+"hosts": {"host:printer": "10.20.0.7/32"},
+"rules": [
+  {"id": "dev-printer", "src": ["group:dev"], "dst": ["host:printer"], "ports": [631]}
+]
+```
+
+  </Step>
+  <Step title="Use it">
+
+On each machine that needs the network:
+
+```sh
+sudo relnet set -accept-routes
+```
+
+relnet never replaces a network the machine is already connected to.
+
+  </Step>
+</Steps>
+
+## Two routers for the same network
+
+Offer the same prefix from two machines and approve both. One of them serves it, and the other takes over when the
+first stops answering. `relnet routes list` shows which one is in use.
+
+## What the devices see
+
+By default, devices see the address of the router, so they need no changes.
+
+On Linux, `-snat-subnet-routes=false` keeps the real address of whoever connects. The network then needs a route for
+`100.64.0.0/10` back through the router. Check it from the router:
+
+```sh
+sudo relnet routes check-return 10.20.0.7
+```
+
+:::warning
+The router sees the traffic it forwards. Use HTTPS or SSH if its owner should not.
+:::

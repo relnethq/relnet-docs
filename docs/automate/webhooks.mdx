@@ -1,0 +1,84 @@
+---
+title: Webhooks
+description: Receive every change of the network in your own software, signed.
+---
+
+A webhook sends each event of the network to an address of yours: a machine that joins, an access that expires, a
+policy that changes.
+
+## Create one
+
+In the panel, go to **Settings → Webhooks**. Or use the CLI:
+
+```sh
+relnet webhook create -url https://hooks.example.com/relnet -events access.created,access.expired
+```
+
+Without `-events` it receives all of them. It prints a secret, `whsec_...`, that is shown only once.
+
+Send a test event and see the result:
+
+```sh
+relnet webhook test wh_4x1c8v3b5n7k2m9q
+relnet webhook deliveries wh_4x1c8v3b5n7k2m9q
+```
+
+relnet refuses private addresses. To use one in your own network, start the control server with
+`-webhook-allow-private`.
+
+## What you receive
+
+One `POST` for each event:
+
+```json
+{
+  "id": "evt_2b5n7k2m9q4x1c8v",
+  "seq": 1042,
+  "type": "access.expired",
+  "network_id": "net_zr7a2iy6ykwfonlv",
+  "created_at": "2026-12-28T19:11:02Z",
+  "data": {"id": "acc_9q4x1c8v3b5n7k2m", "subject": "agent:migrations", "target": "tag:db"}
+}
+```
+
+`data` is the resource as it was at that moment, without secrets. The example is shortened.
+
+## Check the signature
+
+Requests follow [Standard Webhooks](https://www.standardwebhooks.com/), which has libraries for most languages. Always
+check the signature before you trust an event:
+
+| Header | Content |
+|---|---|
+| `webhook-id` | The ID of the event. It is the same in each retry |
+| `webhook-timestamp` | When this attempt was sent, in Unix seconds |
+| `webhook-signature` | `v1,` and the signature in base64 |
+
+The signature is an HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>`. The key is the part of the secret after
+`whsec_`, decoded from base64. There is a
+[complete example in Go](https://github.com/relnethq/relnet/tree/main/examples/webhook-receiver).
+
+## Retries
+
+Answer with any `2xx` within 10 seconds. If not, relnet tries again after 5 seconds, 30 seconds, 2 minutes, 10
+minutes, 30 minutes, and then every hour.
+
+- Events arrive in order, so the next ones wait for the one that failed.
+- An event can arrive twice. Use `webhook-id` to ignore the second one.
+- After 24 hours of failures the webhook is turned off. When you turn it on again, it goes on from the event that
+  failed.
+
+## Common events
+
+| Event | When |
+|---|---|
+| `node.registered`, `node.removed` | A machine joins or leaves |
+| `node.disabled`, `node.enabled` | A machine is taken out of the network, or comes back |
+| `node.key_reuse_detected` | Someone used an old key, which may be stolen |
+| `node.update_failed` | An update failed |
+| `node.routes_changed` | The routes of a machine changed |
+| `access.created`, `access.revoked`, `access.expired` | A temporary access starts or ends |
+| `acl.updated` | The policy changed |
+
+Events of the whole server, such as those of users and roles, are not sent to webhooks. Read them with
+`relnet events`.

@@ -1,0 +1,89 @@
+---
+title: Quickstart
+description: Install the control server, add two machines and connect them.
+sidebar:
+  order: 2
+---
+
+## Before you start
+
+You need:
+
+- a Linux server with systemd, `amd64` or `arm64`;
+- a domain that points to it, such as `relnet.example.com`;
+- ports `80/tcp`, `443/tcp` and `3478/udp` open on it;
+- two machines to connect, with Linux or macOS.
+
+## Set it up
+
+<Steps>
+  <Step title="Install the control server">
+
+On the server, run:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+It asks for the domain, gets a certificate from Let's Encrypt and prints a link.
+
+If you use your own reverse proxy or certificate, see [Install the control server](/operate/control-server).
+
+  </Step>
+  <Step title="Create your account and your network">
+
+Open the link. It works once, and creates the first admin account.
+
+Then create the network and choose how it starts:
+
+- **`grants`**: everything is closed until a rule opens it. Use this one unless you are only trying relnet.
+- **`open`**: every machine reaches every other.
+
+  </Step>
+  <Step title="Add your machines">
+
+In the panel, go to **Machines** and select **Add machine**. It gives you a command and a one-time key. Run the
+command on the machine and paste the key when it asks:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
+```
+
+Do the same on the second machine, with another key and another name.
+
+  </Step>
+  <Step title="Allow the connection">
+
+Skip this step if your network is `open`.
+
+In **Access → Policy**, allow SSH from the second machine, `laptop`, to `app1`:
+
+```jsonc
+{
+  "rules": [
+    {"id": "laptop-ssh", "src": ["node:laptop"], "dst": ["node:app1"], "ports": [22]}
+  ]
+}
+```
+
+  </Step>
+  <Step title="Connect">
+
+From `laptop`:
+
+```sh
+relnet status
+ssh app1.relnet
+```
+
+`relnet status` shows your IP address, the machines you can see, and whether the path to each one is direct or goes
+through the relay.
+
+  </Step>
+</Steps>
+
+## Next steps
+
+- [Write a policy](/guides/policy) with tags and groups instead of machine names.
+- [Invite your team](/guides/users).
+- [Back up the control server](/operate/backups).

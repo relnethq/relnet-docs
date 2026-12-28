@@ -1,0 +1,106 @@
+---
+title: CLI
+description: Every relnet command, by task.
+---
+
+There is one program, `relnet`, for the server, the machines and the administration. `relnet help` lists everything,
+and `-h` after a command shows its options.
+
+## Sign in
+
+The commands that manage the network use the API, from any computer. Create a token in **Settings → API tokens**, and
+paste it when `relnet login` waits for it:
+
+```sh
+export RELNET_API=https://relnet.example.com    # keep it in your shell profile
+relnet login -token-stdin
+relnet whoami
+```
+
+With [single sign-on](/guides/sso), `relnet login` opens the browser instead.
+
+| Variable | What it does |
+|---|---|
+| `RELNET_API` | Address of the control server |
+| `RELNET_API_TOKEN` | Token to use instead of the saved one |
+| `RELNET_NETWORK` | Network to use. You can leave it out, because each server has one |
+
+Add `-json` to most commands to get the answer of the API.
+
+## This machine
+
+They need `sudo`, except those that only read.
+
+| Command | What it does |
+|---|---|
+| `relnet status` | Address, peers, and direct or relayed path |
+| `relnet set` | Changes options of the service |
+| `relnet exit-node list` | The exit nodes this machine can use |
+| `relnet service install\|uninstall\|status` | Manages the service |
+| `relnet up` | Runs the agent in the foreground |
+| `relnet down` | Stops it. With `-leave`, also leaves the network |
+| `relnet routes check-return <ip>` | On a router, checks the way back from a device |
+| `relnet version` | The version. With `-check`, also the server's and the latest one |
+
+`relnet up` ends with code 3 if the server removed the machine, 4 if its key was used somewhere else, and 75 after an
+update.
+
+## Machines
+
+| Command | What it does |
+|---|---|
+| `relnet nodes list` | Lists the machines |
+| `relnet nodes get <name>` | Shows one |
+| `relnet nodes update <name>` | Changes its name (`-name`), its tags (`-tags`) or its version (`-version`) |
+| `relnet nodes disable\|enable <name>` | Takes it out of the network, or brings it back |
+| `relnet nodes rotate <name>` | Changes its keys now |
+| `relnet nodes renew <name>` | Extends the expiry of its key |
+| `relnet nodes rm <name>` | Deletes it |
+| `relnet authkey create\|list\|get\|rotate\|revoke` | Manages the keys to add machines |
+
+## Access
+
+| Command | What it does |
+|---|---|
+| `relnet acl get` | Shows the policy |
+| `relnet acl validate -f FILE` | Tests a policy and shows what changes |
+| `relnet acl set -f FILE` | Applies it |
+| `relnet acl versions` | Lists its versions |
+| `relnet acl rollback <version>` | Goes back to one |
+| `relnet access create\|list\|revoke` | Manages temporary accesses |
+| `relnet access check` | Says if a connection is allowed, and why |
+
+## Routes and DNS
+
+| Command | What it does |
+|---|---|
+| `relnet routes list` | Lists the routes |
+| `relnet routes approve\|unapprove <node> <prefix>` | Approves a route, or stops it |
+| `relnet routes site <node> <number>` | Sets the site of a router. `off` removes it |
+| `relnet dns get` | Shows the DNS settings |
+| `relnet dns set <alias> node:<name>` | Creates an alias |
+| `relnet dns rm <alias>` | Deletes it |
+| `relnet dns upstream list\|add\|rm` | Manages your company's domains |
+
+## Network and server
+
+| Command | What it does |
+|---|---|
+| `relnet network create\|list\|update\|rm` | Manages the network |
+| `relnet network set-policy <name> open\|grants` | Changes how it treats what no rule allows |
+| `relnet users list\|rm\|refresh` | Manages people |
+| `relnet token create\|list\|rotate\|revoke` | Manages API tokens |
+| `relnet webhook create\|list\|get\|enable\|disable\|delete\|test\|deliveries` | Manages webhooks |
+| `relnet events` | Shows the events. With `-f`, keeps waiting for new ones |
+| `relnet release status` | The release the server has for the machines |
+| `relnet server instances\|relay` | The state of [several servers](/operate/high-availability) |
+
+## On the control server
+
+| Command | What it does |
+|---|---|
+| `relnet control` | Runs the control server |
+| `relnet control migrate` | Copies the database between SQLite and PostgreSQL |
+| `relnet control setup-url` | Prints a new link to create the first account |
+| `relnet control reset-password\|reset-2fa <email>` | [Recovers an account](/operate/recovery) |
+| `relnet control reset-admin-token` | Replaces the admin tokens |

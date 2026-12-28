@@ -1,0 +1,72 @@
+---
+title: Connect offices
+description: Join two local networks without installing relnet on every device, even when both use the same addresses.
+---
+
+With a Linux [subnet router](/guides/subnet-routers) in each office, devices without relnet can open connections to
+your machines, or to devices in the other office.
+
+## From an office to your machines
+
+Let the router accept connections from its LAN with `-lan-ingress`:
+
+```sh
+sudo relnet set -advertise-routes 10.1.0.0/24 -lan-ingress 10.1.0.0/24
+```
+
+Once the route is approved, use the office as the source of a rule:
+
+```jsonc
+{"id": "office-logs", "src": ["10.1.0.0/24"], "dst": ["node:logs"], "ports": [514]}
+```
+
+The devices need a route to `100.64.0.0/10` through the router. Add it once, on the gateway of the office.
+
+## From one office to another
+
+The first office uses `10.1.0.0/24` and the second one `10.2.0.0/24`:
+
+1. On the first router, offer and accept its LAN, as above.
+2. On the second router, offer its LAN: `sudo relnet set -advertise-routes 10.2.0.0/24`.
+3. Approve both routes.
+4. Add a rule. Each rule opens one direction, so add another one for the way back if you need it:
+
+   ```jsonc
+   {"id": "office-1-to-2", "src": ["10.1.0.0/24"], "dst": ["10.2.0.0/24"], "ports": [443]}
+   ```
+
+5. On the gateway of the first office, add a route to `10.2.0.0/24` through its router.
+
+For connections that start in the second office, its router needs `-lan-ingress 10.2.0.0/24` too, and its gateway a
+route to `10.1.0.0/24`.
+
+## Two offices with the same addresses
+
+When both offices use `192.168.1.0/24`, give each router a site number:
+
+```sh
+relnet routes site router-1 7
+relnet routes site router-2 8
+```
+
+Then say which office you mean in the policy:
+
+```jsonc
+"hosts": {"host:printer": "192.168.1.10/32"},
+"rules": [
+  {"src": ["tag:support"], "dst": ["host:printer@site:8"], "ports": [443]}
+]
+```
+
+The printer of site 8 is now `192-168-1-10-via-8.relnet`.
+
+:::warning
+When you set the second site, the plain address `192.168.1.10` stops working for everyone. Change your rules to
+`@site:N` first.
+:::
+
+- IPv6 must be on in the network: `relnet network update acme -ipv6 on`.
+- Machines that connect need `-accept-routes`.
+- Several routers of one office use the same number, and take over from each other.
+- Only machines in the relnet network can reach a site. Another office cannot, and temporary accesses do not support
+  sites.

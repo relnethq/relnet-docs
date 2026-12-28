@@ -1,0 +1,12 @@
+{
+  // "name" has to be the name of the Worker in Cloudflare
+  "name": "relnet-docs",
+  "compatibility_date": "2026-12-01",
+  // Cloudflare creates the DNS record and the certificate
+  "routes": [{ "pattern": "docs.relnet.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "dist",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

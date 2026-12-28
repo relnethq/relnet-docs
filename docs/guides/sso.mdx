@@ -1,0 +1,101 @@
+---
+title: Single sign-on
+description: Let people add machines and use the CLI with your identity provider, over OpenID Connect.
+---
+
+relnet works with any OpenID Connect provider, such as Google Workspace, Microsoft Entra ID, Okta or Keycloak.
+People use it to add their machines, and admins to sign in to the CLI.
+
+:::note
+The web panel uses local accounts, with an email and a password. See [Users and roles](/guides/users).
+:::
+
+## Set it up
+
+<Steps>
+  <Step title="Create the application in your provider">
+
+Create a web application with this redirect address:
+
+```txt
+https://relnet.example.com/v1/auth/oidc/callback
+```
+
+Copy the client ID and the client secret.
+
+  </Step>
+  <Step title="Save the secret on the server">
+
+Put the secret in a file named `oidc-secret`, and install it where only relnet can read it:
+
+```sh
+sudo install -m 0640 -g relnet oidc-secret /etc/relnet/oidc-secret
+rm oidc-secret
+```
+
+  </Step>
+  <Step title="Add the options">
+
+[Add these options](/operate/control-server#change-its-options) to the control server, on the same line as the
+others:
+
+```txt
+-public-url https://relnet.example.com -oidc-issuer https://accounts.google.com -oidc-client-id YOUR_CLIENT_ID -oidc-client-secret-file /etc/relnet/oidc-secret -oidc-admin you@example.com -oidc-allowed-domain example.com
+```
+
+Leave out `-public-url` if it is already there.
+
+  </Step>
+  <Step title="Say who may add machines">
+
+In the [policy](/guides/policy), list them in `members`:
+
+```jsonc
+"groups":  {"group:dev": ["user:ana@example.com"]},
+"members": ["group:dev"]
+```
+
+The network must use the `grants` policy. In an `open` one, nobody can add a machine by signing in, because it would
+reach everything.
+
+  </Step>
+</Steps>
+
+## Add a machine
+
+**Add machine → Client device** in the panel now gives a command that signs in instead of asking for a key:
+
+```sh
+sudo relnet up -control https://relnet.example.com -login -network acme
+```
+
+It prints a link and a code. Check that the page shows the same code before you confirm.
+
+## Sign in to the CLI
+
+The people in `-oidc-admin` get an admin token that lasts 12 hours:
+
+```sh
+export RELNET_API=https://relnet.example.com
+relnet login
+```
+
+## Use the provider's groups
+
+If your provider sends the groups of each person, use them inside a group of the policy with `idp:`:
+
+```jsonc
+"groups": {"group:dba": ["idp:database-admins"]}
+```
+
+- The groups are read from the `groups` claim. Use `-oidc-groups-claim` for another name.
+- Some providers need a scope to send them: `-oidc-extra-scope groups`.
+- relnet asks for them again every hour. When someone leaves the group, or is disabled in the provider, their machines
+  are disabled.
+- The hourly check needs a refresh token. Google only gives one with
+  `-oidc-auth-param access_type=offline -oidc-auth-param prompt=consent`.
+
+## When a machine's key expires
+
+A machine added by signing in must sign in again every 180 days. Change it with
+`relnet network update acme -human-key-expiry 90d`, or `off`.

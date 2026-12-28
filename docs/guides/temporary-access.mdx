@@ -1,0 +1,75 @@
+---
+title: Temporary access
+description: Give a person, a machine or an AI agent access to one thing for a limited time.
+---
+
+A temporary access opens some ports from one subject to one target, and closes by itself. When it ends, open
+connections are cut too.
+
+## For an AI agent or a job
+
+Name the identity yourself, as `agent:` or `service:` and a name:
+
+```sh
+relnet access create -subject agent:migrations -target tag:db -ports 5432 -ttl 2h
+```
+
+It prints a **join key** that is shown once and works once. Give it to the machine or container where the agent runs:
+
+```sh
+sudo relnet up -control https://relnet.example.com -authkey-file /run/secrets/relnet-key -backend userspace
+```
+
+That machine:
+
+- sees only the target, only on those ports;
+- gets nothing from the policy, not even from a rule with `*`;
+- is removed from the network when the time is up.
+
+`relnet up` needs root and stays in the foreground. In a container it also needs `/dev/net/tun` and the `NET_ADMIN`
+capability.
+
+## For machines or people already in the network
+
+```sh
+relnet access create -subject user:ana@example.com -target node:db1 -ports 5432 -ttl 1h -description "Incident 42"
+```
+
+There is no join key here, because the machines are already in. A person's access covers their machines without tags.
+
+:::note
+In an `open` network this has no effect, because those machines already reach each other.
+:::
+
+## Options
+
+| Option | Values |
+|---|---|
+| `-subject` | `agent:<name>`, `service:<name>`, `node:<name>`, `tag:<tag>` or `user:<email>` |
+| `-target` | `node:<name>`, `tag:<tag>`, `host:<name>` or `cidr:<prefix>` |
+| `-ports` | From 1 to 64 ports, separated by commas. TCP and UDP |
+| `-ttl` | How long it lasts: 1 hour by default, 90 days at most |
+
+## See and end accesses
+
+```sh
+relnet access list -status active
+relnet access revoke acc_9q4x1c8v3b5n7k2m
+```
+
+They are also in **Access → Temporary access** in the panel.
+
+## From your own software
+
+The same call exists in the API, so your software can ask for access when a job starts:
+
+```sh
+curl -X POST https://relnet.example.com/v1/networks/acme/access \
+  -H "Authorization: Bearer $RELNET_API_TOKEN" \
+  -H "Idempotency-Key: job-1842" \
+  -H "Content-Type: application/json" \
+  -d '{"subject": "agent:migrations", "target": "tag:db", "ports": [5432], "ttl": "2h"}'
+```
+
+The answer has the `join_key` and the `address` to connect to. Revoke the access when the job ends instead of waiting
+for the time to run out. See [Using the API](/automate/api).

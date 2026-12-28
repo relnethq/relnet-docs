@@ -1,0 +1,57 @@
+/* The greys of relnet.dev and the panel: no colour. */
+:root {
+  --blume-foreground: #0a0a0a;
+  --blume-muted: #f5f5f5;
+  --blume-muted-foreground: #5e5e5e;
+  --blume-border: #e4e4e4;
+}
+
+:root[data-theme="dark"] {
+  --blume-foreground: #ededed;
+  --blume-muted: #0c0c0c;
+  --blume-muted-foreground: #a1a1a1;
+  --blume-border: #262626;
+}
+
+/* Header: the tabs beside the logo, not in the centre. */
+@media (min-width: 64rem) {
+  [data-blume-header] {
+    grid-template-columns: auto auto minmax(max-content, 1fr);
+  }
+}
+
+/* The search button as a field: icon, "Search" and the shortcut, which takes
+   the place of the tooltip. Blume writes Ctrl in the tooltip off Apple devices. */
+@media (min-width: 48rem) {
+  [data-blume-search-open] {
+    width: auto;
+    gap: 0.5rem;
+    margin-inline-end: 0.25rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--blume-border);
+    font-size: 0.875rem;
+  }
+  [data-blume-search-open] > svg {
+    width: 1rem;
+    height: 1rem;
+    order: -1;
+  }
+  [data-blume-search-open]::before {
+    content: attr(data-label);
+  }
+  [data-blume-search-open][data-blume-tooltip]::after {
+    content: "⌘K";
+    position: static;
+    margin-inline-start: 0.5rem;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: 0.75rem;
+    opacity: 1;
+    visibility: visible;
+    transition: none;
+  }
+  [data-blume-search-open][data-blume-tooltip*="Ctrl"]::after {
+    content: "Ctrl K";
+  }
+}

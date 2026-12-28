@@ -1,0 +1,59 @@
+---
+title: Exit nodes
+description: Send all the Internet traffic of a machine through another one.
+---
+
+An exit node is a machine that others use to go out to the Internet, for example from a hotel Wi-Fi. Linux is
+supported. macOS is in beta, with IPv4 only.
+
+<Steps>
+  <Step title="Offer the machine">
+
+```sh
+sudo relnet set -advertise-exit-node
+```
+
+  </Step>
+  <Step title="Approve it">
+
+In the panel, go to **Routing → Routes**. Machines with a tag listed in `auto_approvers.exit_node` need no approval.
+
+  </Step>
+  <Step title="Allow it">
+
+Going out needs a rule, even in an `open` network:
+
+```jsonc
+{"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+```
+
+  </Step>
+  <Step title="Use it">
+
+```sh
+relnet exit-node list
+sudo relnet set -exit-node exit1
+```
+
+To stop, use `sudo relnet set -exit-node off`.
+
+  </Step>
+</Steps>
+
+## When the exit node is down
+
+The machine goes back to its normal connection. To cut the Internet instead, so nothing leaves by another way:
+
+```sh
+sudo relnet set -exit-node exit1 -exit-node-strict
+```
+
+## DNS and the local network
+
+- Names are resolved through the exit node too. Turn it off with `-exit-node-dns=false`.
+- People who use the exit node cannot reach its local network, unless you start it with `-exit-node-allow-lan`.
+- On Linux, connections opened from outside, such as SSH, keep using the normal connection.
+
+:::warning
+Whoever runs the exit node can see the destinations of the traffic.
+:::

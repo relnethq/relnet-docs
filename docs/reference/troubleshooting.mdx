@@ -1,0 +1,68 @@
+---
+title: Troubleshooting
+description: Common problems, and where to look first.
+---
+
+Start with these three:
+
+```sh
+relnet status                                                  # on the machine: is it connected, and to whom?
+relnet access check -from node:app1 -to node:db1 -port 5432    # is it allowed?
+journalctl -u relnet -n 50                                     # what does the agent say?
+```
+
+On macOS, the log is in `/var/log/relnet.log`.
+
+## A machine cannot reach another
+
+- **`access check` says `no_grant`**: no rule allows it. Look at the direction too, because rules go one way.
+- **It says `node_disabled`**: bring the machine back with `relnet nodes enable`. If its owner is no longer in
+  `members`, add them first.
+- **It is allowed, but does not connect**: check that the service listens on every address of the machine, and not only
+  on `127.0.0.1`. Check its own firewall too.
+
+## The path is always `relay`
+
+It works, but slower. Check that:
+
+- `3478/udp` is open on the control server;
+- the network of the machine allows UDP to the Internet;
+- the machine does not use the `kernel` backend, which only connects directly.
+
+If a machine has a public address, tell the others: open its UDP port 51820 and run the agent with
+`-endpoint IP:51820`. Some networks never allow a direct path, and the relay is there for them.
+
+## Names do not work
+
+- Try the full name, `app1.relnet`. Short names are [off by default](/guides/dns#short-names-and-tag-names).
+- Try the IP address. If it works, the problem is only DNS.
+- On Linux, check that `systemd-resolved` is running.
+- A name that a machine is not allowed to see does not exist for it.
+
+## A route does not work
+
+1. `relnet routes list` must show it as approved and online.
+2. A rule must allow it, even in an `open` network.
+3. The machine that connects needs `sudo relnet set -accept-routes`.
+4. The machine must not be connected to a network with the same addresses.
+
+## A machine does not join
+
+- **The key does not work**: it expired, or was already used. Create another one.
+- **"This machine is already in a network"**: run `sudo relnet down -leave` and repeat the command.
+
+## The certificate does not arrive
+
+Look for the reason in the log:
+
+```sh
+journalctl -u relnet-control | grep acme
+```
+
+The domain must point to the server, and port 80 must be open to the Internet. relnet keeps trying.
+
+## Report a problem
+
+Open an [issue](https://github.com/relnethq/relnet/issues) with the output of `relnet version` and `relnet status`.
+Remove names and addresses you do not want to publish. For a security problem, see
+[Security](/operate/security#report-a-vulnerability).

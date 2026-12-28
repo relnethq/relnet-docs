@@ -1,0 +1,13 @@
+{
+  "name": "relnet-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "blume dev",
+    "build": "blume build",
+    "check": "blume build && blume validate --strict"
+  },
+  "dependencies": {
+    "blume": "2.3.2"
+  }
+}

@@ -1,0 +1,100 @@
+---
+title: Install the control server
+description: Certificates, reverse proxies, unattended installs, files, and changing the server's options.
+---
+
+The control server needs Linux with systemd, on `amd64` or `arm64`. A small VPS is enough.
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+The installer downloads the release, checks its signature, creates the `relnet` user and starts the service
+`relnet-control`.
+
+## Ports
+
+| Port | Used for |
+|---|---|
+| `443/tcp` | Panel, API and relay |
+| `80/tcp` | Let's Encrypt, and the redirect to HTTPS |
+| `3478/udp` | Finding a direct path between machines behind NAT (STUN) |
+
+## HTTPS
+
+<Tabs>
+  <Tab title="Let's Encrypt">
+
+This is the default. The domain must point to the server, with ports 80 and 443 free.
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --domain relnet.example.com --email you@example.com --yes
+```
+
+  </Tab>
+  <Tab title="Reverse proxy">
+
+relnet listens on `127.0.0.1:7070` without HTTPS, and your proxy does the rest:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --domain relnet.example.com --tls proxy --yes
+```
+
+The proxy must allow WebSocket on `/v1/relay`, and requests that wait up to 60 seconds. With Caddy this is enough:
+
+```txt Caddyfile
+relnet.example.com {
+  reverse_proxy 127.0.0.1:7070
+}
+```
+
+Port `3478/udp` does not go through the proxy. Open it to the server directly.
+
+  </Tab>
+  <Tab title="Your certificate">
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --domain relnet.example.com --tls own --cert fullchain.pem --key privkey.pem --yes
+```
+
+When you renew it, replace the copies. relnet loads them within a minute, with no restart:
+
+```sh
+sudo install -m 0640 -g relnet fullchain.pem /etc/relnet/tls.crt
+sudo install -m 0640 -g relnet privkey.pem /etc/relnet/tls.key
+```
+
+  </Tab>
+</Tabs>
+
+`--yes` installs without questions. Without it, the installer asks for whatever is missing.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `/var/lib/relnet-control/relnet.db` | The database (SQLite) |
+| `/var/lib/relnet-control/relnet.key` | The key that decrypts the stored secrets |
+| `/etc/relnet/control.env` | The options of the server |
+| `/usr/local/bin/relnet` | The command |
+
+## Change its options
+
+Edit `RELNET_ARGS` in `/etc/relnet/control.env`, keep everything on one line, and restart:
+
+```sh
+sudo systemctl restart relnet-control
+journalctl -u relnet-control -n 20
+```
+
+`relnet control -h` lists every option.
+
+To change the domain or the type of certificate, uninstall and install again with the new options. The data stays:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --uninstall
+```
+
+:::danger
+`--uninstall --purge` also deletes the database and its key.
+:::

@@ -1,0 +1,53 @@
+---
+title: What is relnet?
+description: A self-hosted private network for your machines, your team and your AI agents, built on WireGuard.
+sidebar:
+  label: Introduction
+  order: 1
+---
+
+relnet connects your servers, laptops and AI agents in one private network that you run yourself. WireGuard encrypts
+and moves the packets. relnet does everything around it: keys, IP addresses, NAT traversal, DNS, access rules, and
+access that expires on its own.
+
+You run one control server, install one binary on each machine, and manage it all from a web panel, a CLI or an API.
+
+:::note
+relnet is in beta. Expect breaking changes between versions.
+:::
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Install the control server and connect two machines.
+  </Card>
+  <Card title="How it works" icon="network" href="/concepts">
+    The pieces, and what happens when two machines talk.
+  </Card>
+  <Card title="Access policy" icon="shield" href="/guides/policy">
+    Decide who reaches what, and test it before it applies.
+  </Card>
+  <Card title="Temporary access" icon="clock" href="/guides/temporary-access">
+    Give an AI agent one port for two hours.
+  </Card>
+</CardGroup>
+
+## What it does
+
+- **Connects machines behind NAT** with no open ports, directly when possible and through a built-in relay when not.
+- **Controls access** with tags, groups, tests, version history and rollback.
+- **Gives temporary access** that closes by itself, open connections included.
+- **Names every machine**: `app1.relnet` works from anywhere in the network.
+- **Reaches other networks** through subnet routers and exit nodes.
+- **Knows people**: local accounts with invitations and roles, or single sign-on with any OpenID Connect provider.
+
+## Platforms and limits
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Control server | Yes | For development | No |
+| Machines | Yes | Yes | Not yet |
+| Subnet router and exit node | Yes | Beta, IPv4 only | No |
+
+- Each control server has one network.
+- The agent needs root, because it creates a network interface.
+- Both `amd64` and `arm64` are supported.

@@ -1,0 +1,95 @@
+---
+title: Updates
+description: Update the control server, then the machines, one by one or automatically.
+---
+
+Always update the control server first. Read the [changelog](https://relnet.dev/changelog/) before you do, because
+beta versions may have breaking changes.
+
+## The control server
+
+[Make a backup](/operate/backups) and run the installer again. It keeps the data and the options:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh
+```
+
+For a given version:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --version v0.1.0
+```
+
+## The machines
+
+### By hand
+
+Run the install command of your server on the machine:
+
+```sh
+curl -fsSL https://relnet.example.com/install.sh | sudo sh
+```
+
+### From the control server
+
+Tell the control server where the signed releases are. [Add this option](/operate/control-server#change-its-options):
+
+```txt
+-update-source https://github.com/relnethq/relnet/releases/latest/download/manifest.json
+```
+
+It looks for a new release every hour, checks its signature and keeps the files. Each version takes about 92 MB in the
+database. See what it has with:
+
+```sh
+relnet release status
+```
+
+Then update one machine:
+
+```sh
+relnet nodes update app1 -version latest
+```
+
+Or choose what the network does with each new release:
+
+```sh
+relnet network update acme -auto-update auto
+```
+
+| Mode | What it does |
+|---|---|
+| `off` | Nothing |
+| `notify` | Marks the machines with an older version. This is the default |
+| `auto` | Updates one machine first, then the rest in groups of 10%. Stops at the first failure |
+
+Each machine checks the signature again before it installs anything. If the new version does not work within 60
+seconds, the machine goes back to the one it had.
+
+:::note
+Only machines where relnet runs as a service can be updated this way. The installer sets it up like that.
+On macOS, this is not yet tested on a real machine.
+:::
+
+### When an update fails
+
+`relnet nodes list` shows the reason:
+
+| Reason | What to do |
+|---|---|
+| `bad_signature` | The agent does not trust the key of that release. Update it by hand |
+| `no_asset` | The release has no file for that platform |
+| `rolled_back` | The new version did not start, or did not connect in time. Read the logs of the machine |
+| `interrupted` | The machine stopped halfway, and still has the old version. Try again |
+| `timeout` | There was no news from the machine for 10 minutes |
+
+An automatic update that stopped goes on when you clear the failure with `relnet nodes update app1 -cancel`, or with
+the next release.
+
+## Without Internet access
+
+Download the files of a release to a directory on the server, and use it as the source:
+
+```txt
+-update-source dir:/srv/relnet-releases/v0.1.0
+```

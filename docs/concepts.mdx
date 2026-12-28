@@ -1,0 +1,67 @@
+---
+title: How it works
+description: The pieces of a relnet network, and what happens when two machines talk.
+sidebar:
+  order: 3
+---
+
+An example company, **acme**, has a few cloud servers, an office, and people who work remotely:
+
+```mermaid
+flowchart TB
+    control["relnet control<br/>panel, API, rules, relay"]
+    subgraph network["acme's private network"]
+        laptop["Laptop<br/>group:dev"]
+        app["app1<br/>tag:app"]
+        db[("db1<br/>tag:db")]
+        agent["AI agent<br/>agent:migrations"]
+        router["office-router<br/>subnet router"]
+    end
+    printer["Office printer<br/>no relnet"]
+    control -.->|"keys, peers and rules"| network
+    laptop -->|"22, 443"| app
+    app -->|"5432"| db
+    agent -->|"5432, for 2 hours"| db
+    laptop -->|"631"| router
+    router --> printer
+```
+
+Solid lines are the connections the policy allows. The dotted line is the control server telling each machine who it
+may talk to.
+
+## The pieces
+
+| Piece | What it is |
+|---|---|
+| **Control server** | One per installation: web panel, API, rules and relay. |
+| **Node** | A machine that runs the agent, with its own private IP address and DNS name. |
+| **Tag** | A label for machines that do the same job, such as `tag:db`. |
+| **Policy** | The permanent rules: who reaches what, and on which ports. |
+| **Temporary access** | One permission that expires by itself. |
+| **Subnet router** | A node that gives access to a network where relnet is not installed. |
+| **Exit node** | A node others can use to go out to the Internet. |
+
+## When a machine joins
+
+1. The machine creates its own private key. The key never leaves it.
+2. It registers with a one-time auth key, or a person signs in.
+3. The control server gives it an IP address in `100.64.0.0/10`, a name, and the list of machines it may talk to.
+
+The list changes when the rules do, and each machine gets the new one at once.
+
+## When two machines talk
+
+Traffic goes straight from machine to machine whenever it can. It does not pass through the control server.
+
+When both ends are behind NAT, they start through the relay in the control server and move to a direct path if one
+opens. If none does, they stay on the relay. Traffic stays encrypted end to end, so the relay cannot read it.
+
+## Who enforces the rules
+
+The control server decides, and **each machine applies the rules to what it receives**. An expired access closes on
+time even if the control server is down.
+
+If the control server stops, machines that already talk directly keep talking. You cannot add machines, change rules
+or use the relay until it is back.
+
+Rules go one way. If `app1` may open connections to `db1`, `db1` can answer, but it cannot open connections to `app1`.

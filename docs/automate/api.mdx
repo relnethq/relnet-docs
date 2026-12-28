@@ -1,0 +1,79 @@
+---
+title: Using the API
+description: Authentication, errors, retries and pagination in the relnet API.
+sidebar:
+  label: API
+---
+
+Everything the panel and the CLI do goes through the API of your control server. See every operation in the
+[API reference](/api).
+
+## Authentication
+
+Create a token in **Settings → API tokens**, or with the CLI:
+
+```sh
+relnet token create -network acme -ttl 30d -description "Deploy jobs"
+```
+
+Send it in each request:
+
+```sh
+curl https://relnet.example.com/v1/networks/acme/nodes \
+  -H "Authorization: Bearer $RELNET_API_TOKEN"
+```
+
+A token with a network can do everything inside that network, and nothing outside it. A token without one controls the
+whole server.
+
+To replace a token without stopping what uses it, keep the old one working for a while:
+
+```sh
+relnet token rotate tok_4k2m9q4x1c8v3b5n -grace 1h
+```
+
+## Conventions
+
+- Times are in UTC, as in `2026-12-28T17:11:02Z`. Durations are text: `30m`, `2h`, `7d`.
+- `PATCH` only changes the fields you send.
+- Tokens, keys and webhook secrets appear once, in the answer that creates them.
+
+## Errors
+
+Errors are JSON, with a `code` that does not change between versions. Use it instead of the text:
+
+```json
+{
+  "type": "urn:relnet:error:validation_failed",
+  "status": 422,
+  "code": "validation_failed",
+  "title": "Unprocessable Entity",
+  "detail": "request failed validation",
+  "errors": [{"field": "ports", "message": "between 1 and 64 ports"}]
+}
+```
+
+## Safe retries
+
+Send an `Idempotency-Key` with each `POST`. If you repeat the request with the same key and body within 24 hours, you
+get the first answer again, and nothing is created twice.
+
+`503 db_busy` and `429 rate_limited` are temporary. Wait a little and try again.
+
+## Pagination
+
+Lists accept `limit` and `cursor`. The answer has `next_cursor`, which is `null` on the last page.
+
+## Wait for events
+
+`GET /v1/events` can wait until something happens:
+
+```sh
+curl "https://relnet.example.com/v1/events?cursor=$CURSOR&wait=30" \
+  -H "Authorization: Bearer $RELNET_API_TOKEN"
+```
+
+It answers when there is a new event, or with an empty list when the time is up. Use the `next_cursor` you get in the
+next request. In a terminal, `relnet events -f` does the same.
+
+If your software can receive requests, use [webhooks](/automate/webhooks) instead.

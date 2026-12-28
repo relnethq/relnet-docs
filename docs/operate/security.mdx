@@ -1,0 +1,38 @@
+---
+title: Security
+description: What relnet protects, what you have to trust, and how to report a problem.
+---
+
+## What relnet does
+
+- Each machine creates its own private key, and the key never leaves it.
+- Traffic is encrypted from machine to machine. The relay cannot read it.
+- Every machine applies the rules itself, so an expired access closes even if the control server is down.
+- Keys change every 90 days without dropping connections. If someone uses an old key, relnet writes the event
+  `node.key_reuse_detected`.
+- Tokens and keys are stored as hashes. Secrets that relnet must read again are stored encrypted.
+- Releases are signed. The installer and the agents reject one with a wrong signature.
+
+## What you trust
+
+| Who | What they can do |
+|---|---|
+| **The control server** | Add machines and change the rules. It cannot read the traffic between machines, or make them install a program without relnet's signature |
+| **Whoever has the database and `relnet.key`** | The same as the control server |
+| **A subnet router** | See the traffic it forwards, unless it is HTTPS, SSH or similar |
+| **An exit node** | See the destinations of the Internet traffic |
+| **A network behind a router** | Its devices can pretend to be each other. relnet cannot tell them apart |
+| **Your identity provider** | Decide who each person is, and their groups |
+
+## Recommendations
+
+- Use the `grants` policy.
+- Limit who can enter the control server, and turn on two-factor sign-in for the admins.
+- Use tokens limited to one network, with an expiry date: `relnet token create -network acme -ttl 30d`.
+- Use keys that work once to add machines. If you need a reusable one, give it a tag with few permissions.
+- Send the events to another system with a [webhook](/automate/webhooks). relnet keeps them for 7 days.
+
+## Report a vulnerability
+
+Do not open a public issue. In the [repository](https://github.com/relnethq/relnet), go to **Security → Report a
+vulnerability**. Only the latest release gets security fixes.

@@ -1,0 +1,45 @@
+---
+title: Users and roles
+description: Invite people, choose what they can do in the panel, and protect accounts with two-factor sign-in.
+---
+
+## Invite someone
+
+In **Users**, create an invitation and send the link yourself. relnet does not send email. The link works once and
+lasts 7 days, unless you choose another time.
+
+Whoever opens it creates an account and can add their own computers from **My machines**.
+
+Having an account does not open any machine. In a `grants` network, add the person to a group in the
+[policy](/guides/policy):
+
+```jsonc
+"groups": {"group:dev": ["user:ana@example.com"]}
+```
+
+## Roles
+
+| Role | What it can do |
+|---|---|
+| **Admin** | Everything |
+| **User** | See and manage only their own machines and accesses |
+| **Custom** | The same as User, plus the permissions you choose |
+
+Create custom roles in **Users → Roles**. Each area, such as machines, policy, DNS or routes, has a read and a write
+permission. A change applies at once.
+
+Some things are only for admins, because they would let someone give themselves more: roles, API tokens, and changes
+to webhooks.
+
+## Two-factor sign-in
+
+Each person turns it on in their name → **Account**, with any authenticator app. relnet also gives them ten recovery
+codes to keep somewhere safe.
+
+If they lose both, an admin resets it from **Users**. For an admin account, see
+[Recover access](/operate/recovery).
+
+## Forgotten passwords
+
+An admin creates a link from **Users** and sends it to the person. If no admin can sign in, see
+[Recover access](/operate/recovery).

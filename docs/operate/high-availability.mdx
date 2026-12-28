@@ -1,0 +1,100 @@
+---
+title: High availability
+description: Run several control servers on one PostgreSQL database, behind a load balancer.
+---
+
+One control server with SQLite is enough for most networks, because machines with a direct connection do not depend on
+it. Use several if you cannot have the panel, the API or the relay down.
+
+```mermaid
+flowchart TB
+    clients["Agents, CLI, browsers"] --> lb["Load balancer"]
+    lb --> a["relnet control A"]
+    lb --> b["relnet control B"]
+    a <-->|"relay link"| b
+    a --> pg[("PostgreSQL")]
+    b --> pg
+```
+
+Every server answers requests. One of them is the leader and does the periodic work. If it fails, another takes over
+in about 10 seconds.
+
+## Start each server
+
+```sh
+relnet control -listen 10.0.0.11:7070 \
+  -db 'postgres://relnet@db.internal/relnet' -db-password-file /etc/relnet/pg-password \
+  -secret-key-file /etc/relnet/relnet.key \
+  -instance-id ctl-a -cluster-url http://10.0.0.11:7070 \
+  -stun-advertise relnet.example.com:3478 \
+  -public-url https://relnet.example.com -trusted-proxy 10.0.0.5
+```
+
+| Option | Value |
+|---|---|
+| `-secret-key-file` | **The same file on every server.** Copy it; with PostgreSQL it is not created for you |
+| `-instance-id` | A different name for each server |
+| `-cluster-url` | How the other servers reach this one. Plain `http://` only works with private addresses |
+| `-stun-advertise` | The same on every server |
+| `-trusted-proxy` | The address of the load balancer |
+
+relnet does not accept the password in the address of the database. If that address is not local, the connection uses
+TLS unless you set `sslmode`. Use `sslmode=verify-full` to check the certificate too.
+
+Keep the clocks in sync with NTP, and allow 16 database connections per server.
+
+## Load balancer
+
+- Use `GET /healthz` as the health check, and expect 200.
+- Allow requests of 60 seconds, and WebSocket connections that last for hours.
+- Sticky sessions are not needed.
+- `3478/udp` goes apart: a DNS record with the addresses of every server, or a UDP load balancer.
+
+```txt haproxy.cfg
+defaults
+  mode http
+  timeout connect 2s
+  timeout client 120s
+  timeout server 120s
+  timeout tunnel 1h
+  option redispatch
+
+frontend api
+  bind :443 ssl crt /etc/haproxy/relnet.pem
+  option forwardfor
+  default_backend controls
+
+backend controls
+  balance roundrobin
+  option httpchk GET /healthz
+  http-check expect status 200
+  server ctl-a 10.0.0.11:7070 check inter 1s fall 2 rise 1
+  server ctl-b 10.0.0.12:7070 check inter 1s fall 2 rise 1
+```
+
+## Check it
+
+```sh
+relnet server instances    # the servers, and which one leads
+relnet server relay        # the links between them
+```
+
+## Move from SQLite
+
+1. Stop every control server and wait one minute.
+2. Copy the data to an empty database. The copy is checked before it is saved:
+
+   ```sh
+   relnet control migrate -from relnet.db \
+     -to 'postgres://relnet@db.internal/relnet' -db-password-file /etc/relnet/pg-password
+   ```
+
+3. Start the servers on PostgreSQL with the same `relnet.key`.
+
+It also works the other way, from PostgreSQL to SQLite.
+
+## Update
+
+Update the servers one at a time. The first one updates the database, and the older ones keep working with it. But an
+older one does not start again after that, so do not restart any before you update it. Wait until all of them have the new version before you use
+new features.

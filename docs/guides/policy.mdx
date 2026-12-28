@@ -1,0 +1,120 @@
+---
+title: Access policy
+description: Write the rules that decide who reaches what, test them, and apply them from the panel, the CLI or CI.
+---
+
+The policy is one document with the permanent rules of the network. Rules only allow: **what no rule allows is
+closed**. For a permission that should end by itself, use [temporary access](/guides/temporary-access).
+
+:::note
+Rules apply in networks with the `grants` policy. In an `open` network, machines already reach each other, so the
+rules between them have no effect. Switch with `relnet network set-policy <name> grants`.
+:::
+
+## A complete example
+
+```jsonc policy.jsonc
+{
+  "groups":     {"group:dev": ["user:dev1@example.com", "user:dev2@example.com"]},
+  "members":    ["group:dev"],
+  "tag_owners": {"tag:app": [], "tag:db": [], "tag:ci": [], "tag:router": [], "tag:exit": []},
+  "hosts":      {"host:printer": "10.20.0.7/32"},
+
+  // Routes these machines may offer without an admin approving them
+  "auto_approvers": {"routes": {"10.20.0.0/24": ["tag:router"]}, "exit_node": ["tag:exit"]},
+
+  "rules": [
+    {"id": "dev-app",      "src": ["group:dev"], "dst": ["tag:app"],            "ports": [22, 443]},
+    {"id": "app-db",       "src": ["tag:app"],   "dst": ["tag:db"],             "ports": [5432]},
+    {"id": "ci-deploy",    "src": ["tag:ci"],    "dst": ["tag:app"],            "ports": [22]},
+    {"id": "dev-printer",  "src": ["group:dev"], "dst": ["host:printer"],       "ports": [631]},
+    {"id": "dev-internet", "src": ["group:dev"], "dst": ["autogroup:internet"], "all_ports": true}
+  ],
+
+  // If one of these fails, the change is rejected
+  "tests": [
+    {"from": "tag:app", "to": "tag:db", "port": 5432, "expect": "allow"},
+    {"from": "tag:ci",  "to": "tag:db", "port": 5432, "expect": "deny"}
+  ]
+}
+```
+
+## Sections
+
+| Section | What it holds |
+|---|---|
+| `groups` | Names for sets of people. A group cannot contain another group. |
+| `members` | Who may add their own machines with [single sign-on](/guides/sso). |
+| `tag_owners` | The tags that exist, and who may put each one on a machine they add with single sign-on. |
+| `hosts` | Names for addresses behind a [subnet router](/guides/subnet-routers). |
+| `auto_approvers` | Tags whose machines may offer routes or be exit nodes without approval. |
+| `rules` | What is allowed. |
+| `tests` | What must be true for the policy to be saved. |
+
+## Rules
+
+A rule lets `src` open connections to `dst` on some ports, over TCP and UDP. It goes one way: the other side can
+answer, but not start.
+
+Use either `ports`, with a list of numbers, or `"all_ports": true`. Give each rule an `id`, because that is the name
+you see when you check an access.
+
+| Selector | Matches | `src` | `dst` |
+|---|---|---|---|
+| `*` | Every regular machine | Yes | Yes |
+| `tag:db` | Machines with that tag | Yes | Yes |
+| `node:app1` | One machine | Yes | Yes |
+| `user:ana@example.com` | That person's machines that have no tags | Yes | Yes |
+| `group:dev` | The machines of its people that have no tags | Yes | No |
+| `host:printer` | An address behind a subnet router | [From an office](/guides/site-to-site) | Yes |
+| `10.20.0.0/24` | A network behind a subnet router | [From an office](/guides/site-to-site) | Yes |
+| `autogroup:internet` | The Internet, through an exit node | No | Yes |
+
+A machine with a tag stops counting as its owner's. A server that Ana added with `tag:db` does not get Ana's
+permissions.
+
+## Apply a change
+
+In the panel, **Access → Policy** shows who gains or loses access before you save.
+
+With the CLI, [sign in first](/reference/cli#sign-in), then:
+
+```sh
+relnet acl validate -f policy.jsonc    # runs the tests and shows what changes
+relnet acl set -f policy.jsonc
+```
+
+Taking people out of `members` also disables their machines. `validate` lists them, and `set` asks first.
+
+## Check an access
+
+```sh
+relnet access check -from node:app1 -to node:db1 -port 5432
+```
+
+It answers with the reason, and exits with 0 when the connection is allowed and 1 when it is denied.
+
+## Go back to an earlier version
+
+Every change makes a new version:
+
+```sh
+relnet acl versions
+relnet acl rollback 3
+```
+
+## Keep the policy in Git
+
+Create an API token in **Settings → API tokens** and store it as a secret of your CI. Validate on each pull request,
+and apply on the main branch:
+
+```sh
+export RELNET_API=https://relnet.example.com
+export RELNET_API_TOKEN="$RELNET_TOKEN"     # your CI secret
+
+relnet acl validate -f policy.jsonc         # on pull requests
+relnet acl set -f policy.jsonc -yes         # on the main branch
+```
+
+`-yes` is needed because there is no terminal to ask. It also accepts disabling the machines of people who are no
+longer members, so review the output of `validate` before you merge.

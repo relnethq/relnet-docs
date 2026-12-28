@@ -1,0 +1,60 @@
+# Changes to the spec for the site only. openapi.yaml stays a plain copy of
+# api/openapi.yaml in relnethq/relnet.
+overlay: 1.1.0
+info:
+  title: relnet docs
+  version: 1.0.0
+actions:
+  # Between control servers, not for clients.
+  - target: $.paths['/v1/cluster/relay']
+    remove: true
+  # The long introduction is for implementers: /automate/api covers clients.
+  - target: $.info
+    update:
+      description: |
+        Everything the panel and the CLI do goes through this API. It is served by your own control server, under
+        `https://relnet.example.com/v1`.
+
+        Read [Using the API](/automate/api) first: authentication, errors, pagination and retries.
+        Your server also serves the specification of its own version at `/v1/openapi.yaml`.
+  - target: $.servers[*]
+    remove: true
+  - target: $
+    update:
+      servers:
+        - url: https://relnet.example.com
+  # Names of the groups in the menu.
+  - target: $.tags[?@.name == 'networks']
+    update: { x-displayName: "Networks", description: "The network, its default policy and its key settings." }
+  - target: $.tags[?@.name == 'api-tokens']
+    update: { x-displayName: "API tokens", description: "Credentials to use the API, for the whole server or for one network." }
+  - target: $.tags[?@.name == 'auth-keys']
+    update: { x-displayName: "Auth keys", description: "Keys to add machines." }
+  - target: $.tags[?@.name == 'nodes']
+    update: { x-displayName: "Machines", description: "The machines of the network." }
+  - target: $.tags[?@.name == 'access']
+    update: { x-displayName: "Temporary access", description: "Permissions that expire by themselves, and checks of who reaches what." }
+  - target: $.tags[?@.name == 'self']
+    update: { x-displayName: "Agent", description: "What each agent uses to talk about its own machine. You do not need it to manage a network." }
+  - target: $.tags[?@.name == 'events']
+    update: { x-displayName: "Events", description: "The log of changes." }
+  - target: $.tags[?@.name == 'webhooks']
+    update: { x-displayName: "Webhooks", description: "Signed delivery of events to your software." }
+  - target: $.tags[?@.name == 'dns']
+    update: { x-displayName: "DNS", description: "Domain, aliases and your company's domains." }
+  - target: $.tags[?@.name == 'acl']
+    update: { x-displayName: "Policy", description: "The access policy and its versions." }
+  - target: $.tags[?@.name == 'keys']
+    update: { x-displayName: "Machine keys", description: "Rotation and expiry of the keys of a machine." }
+  - target: $.tags[?@.name == 'sso']
+    update: { x-displayName: "Single sign-on", description: "Sign-in with an OpenID Connect provider." }
+  - target: $.tags[?@.name == 'routes']
+    update: { x-displayName: "Routes", description: "Subnet routes and exit nodes." }
+  - target: $.tags[?@.name == 'cluster']
+    update: { x-displayName: "Server", description: "The state of the control servers and the latest release." }
+  - target: $.tags[?@.name == 'accounts']
+    update: { x-displayName: "Users and roles", description: "Local accounts, sessions, invitations and roles." }
+  - target: $.tags[?@.name == 'me']
+    update: { x-displayName: "My account", description: "What a signed-in person can do with their own account and machines." }
+  - target: $.tags[?@.name == 'meta']
+    update: { x-displayName: "Specification", description: "This API, in OpenAPI." }
