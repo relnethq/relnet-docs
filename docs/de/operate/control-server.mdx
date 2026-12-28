@@ -66,6 +66,25 @@ sudo install -m 0640 -g relnet privkey.pem /etc/relnet/tls.key
 ```
 
 </Tab>
+<Tab title="Ohne Domain">
+
+relnet stellt das Panel unter einer IP-Adresse und einem Port bereit, ohne HTTPS:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --tls none --domain 203.0.113.10 --port 7070 --yes
+```
+
+Das Panel ist dann unter `http://203.0.113.10:7070` erreichbar. Öffne den gewählten Port und `3478/udp`. Es funktionieren nur IPv4-Adressen.
+
+**Add machine** im Panel gibt einen Befehl mit `--insecure-http` aus: Ohne diese Option tritt eine Maschine keinem Server
+ohne HTTPS bei.
+
+:::danger
+Nichts ist verschlüsselt: Passwörter, Schlüssel und Tokens können unterwegs mitgelesen werden, und wer diesen Verkehr
+verändern kann, kontrolliert das Netzwerk. Verwende es für Tests oder in einem privaten Netzwerk.
+:::
+
+</Tab>
 </Tabs>
 
 `--yes` installiert ohne Rückfragen. Ohne diese Option fragt der Installer nach allem, was fehlt.
