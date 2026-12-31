@@ -48,7 +48,7 @@ las reglas entre ellas no tienen efecto. Cámbiala con `relnet network set-polic
 | `members` | Quién puede añadir sus propias máquinas con el [inicio de sesión único (SSO)](/guides/sso). |
 | `tag_owners` | Las etiquetas que existen y quién puede poner cada una en una máquina que añada con el inicio de sesión único (SSO). |
 | `hosts` | Nombres para direcciones que están detrás de un [router de subred](/guides/subnet-routers). |
-| `auto_approvers` | Etiquetas cuyas máquinas pueden ofrecer rutas o ser nodos de salida sin aprobación. |
+| `auto_approvers` | Etiquetas cuyas máquinas pueden ofrecer rutas o ser nodos de salida sin aprobación, y [peticiones aprobadas al momento](#approve-requests-at-once). |
 | `rules` | Lo que está permitido. |
 | `tests` | Lo que debe cumplirse para que la política se guarde. |
 
@@ -103,6 +103,22 @@ Cada cambio crea una versión nueva:
 relnet acl versions
 relnet acl rollback 3
 ```
+
+## Aprueba peticiones al momento [#approve-requests-at-once]
+
+Algunas [peticiones de acceso](/guides/temporary-access#ask-for-access) no necesitan a una persona. Con esto, `agent:helper` y
+los desarrolladores reciben al momento el puerto 5432 de las máquinas de staging, durante una hora como máximo:
+
+```jsonc
+"auto_approvers": {
+  "access": [
+    {"src": ["agent:helper", "group:dev"], "dst": ["tag:staging"], "ports": [5432], "max_ttl": "1h"}
+  ]
+}
+```
+
+Una sola entrada tiene que cubrir toda la petición: quién pide, el destino, todos los puertos y el tiempo. Si ninguna lo hace,
+decide una persona.
 
 ## Guardar la política en Git [#keep-the-policy-in-git]
 

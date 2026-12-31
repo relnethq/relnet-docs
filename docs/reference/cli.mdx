@@ -68,6 +68,10 @@ update.
 | `relnet acl versions` | Lists its versions |
 | `relnet acl rollback <version>` | Goes back to one |
 | `relnet access create\|list\|revoke` | Manages temporary accesses |
+| `relnet access request` | Asks for access with an agent token |
+| `relnet access requests` | Lists the requests |
+| `relnet access approve\|deny <id>` | Decides on one |
+| `relnet mcp` | Runs the MCP server for [AI agents](/guides/ai-agents) |
 | `relnet access check` | Says if a connection is allowed, and why |
 
 ## Routes and DNS
@@ -100,6 +104,7 @@ update.
 | Command | What it does |
 |---|---|
 | `relnet control` | Runs the control server |
+| `relnet control backup\|restore` | [Copies the database and its key](/operate/backups) to one file, or puts them back |
 | `relnet control migrate` | Copies the database between SQLite and PostgreSQL |
 | `relnet control setup-url` | Prints a new link to create the first account |
 | `relnet control reset-password\|reset-2fa <email>` | [Recovers an account](/operate/recovery) |

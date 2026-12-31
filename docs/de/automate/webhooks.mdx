@@ -25,6 +25,14 @@ relnet webhook deliveries wh_4x1c8v3b5n7k2m9q
 relnet lehnt private Adressen ab. Um eine in deinem eigenen Netzwerk zu verwenden, starte den Control-Server mit
 `-webhook-allow-private`.
 
+### Slack
+
+Wenn die Adresse ein eingehender Webhook von Slack ist, sendet relnet eine lesbare Nachricht mit einem Link zum Panel:
+
+```sh
+relnet webhook create -url https://hooks.slack.com/services/... -events access_request.created
+```
+
 ## Was du empfängst [#what-you-receive]
 
 Ein `POST` pro Ereignis:
@@ -77,6 +85,9 @@ Antworte innerhalb von 10 Sekunden mit einem beliebigen `2xx`. Sonst versucht re
 | `node.update_failed` | Ein Update ist fehlgeschlagen |
 | `node.routes_changed` | Die Routen einer Maschine haben sich geändert |
 | `access.created`, `access.revoked`, `access.expired` | Ein temporärer Zugriff beginnt oder endet |
+| `access_request.created` | Jemand fordert Zugriff an |
+| `access_request.approved`, `access_request.denied` | Über die Anfrage wird entschieden |
+| `access_request.cancelled`, `access_request.expired` | Sie wird zurückgezogen, oder niemand entscheidet innerhalb von 24 Stunden |
 | `acl.updated` | Die Richtlinie hat sich geändert |
 
 Ereignisse des ganzen Servers, zum Beispiel zu Benutzern und Rollen, werden nicht an Webhooks gesendet. Lies sie mit

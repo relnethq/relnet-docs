@@ -26,6 +26,8 @@ curl https://relnet.example.com/v1/networks/acme/nodes \
 A token with a network can do everything inside that network, and nothing outside it. A token without one controls the
 whole server.
 
+For an AI agent, create an [agent token](/guides/ai-agents) instead: it can only ask for access.
+
 To replace a token without stopping what uses it, keep the old one working for a while:
 
 ```sh

@@ -53,6 +53,17 @@ In einem `open`-Netzwerk hat das keine Wirkung, weil sich diese Maschinen dort o
 | `-ports` | 1 bis 64 Ports, durch Kommas getrennt. TCP und UDP |
 | `-ttl` | Wie lange der Zugriff gilt: standardmäßig 1 Stunde, höchstens 90 Tage |
 
+## Zugriff anfordern [#ask-for-access]
+
+Wer keinen Zugriff geben darf, kann ihn anfordern. Personen machen das im Panel unter **My access**. Software verwendet ein Agent-Token:
+
+```sh
+RELNET_API_TOKEN=$(cat ~/.relnet-agent-token) relnet access request -target node:db1 -ports 5432 -ttl 2h -reason "Check the orders migration"
+```
+
+Jemand, der Zugriff geben darf, genehmigt die Anfrage oder lehnt sie ab. Siehe [KI-Agenten](/guides/ai-agents), dort steht auch,
+wie du entscheidest.
+
 ## Zugriffe ansehen und beenden [#see-and-end-accesses]
 
 ```sh

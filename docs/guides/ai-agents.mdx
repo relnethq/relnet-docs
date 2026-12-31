@@ -1,0 +1,100 @@
+---
+title: AI agents
+description: Let an AI agent ask for access over MCP, and decide what it gets.
+---
+
+An AI agent can ask for access by itself. It says what it needs, for how long and why. A person approves it, or the
+policy does, and it ends on its own.
+
+The agent uses `relnet mcp`, a [Model Context Protocol](https://modelcontextprotocol.io) server. It runs on the same
+computer as the agent and opens no ports.
+
+## Set it up
+
+<Steps>
+<Step title="Create an agent token">
+
+```sh
+(umask 077; relnet token create -network acme -subject agent:helper > ~/.relnet-agent-token)
+```
+
+An agent token can only ask for access, for that one identity. In the panel, it is in **Settings → API tokens**.
+
+</Step>
+<Step title="Add relnet to the agent">
+
+The `relnet` program must be on the computer where the agent runs. You can download it from
+[Releases](https://github.com/relnethq/relnet/releases). In Claude Code:
+
+```sh
+claude mcp add relnet -- relnet mcp -api https://relnet.example.com -token-file /home/ana/.relnet-agent-token
+```
+
+In other MCP clients:
+
+```json
+{
+  "mcpServers": {
+    "relnet": {
+      "command": "relnet",
+      "args": ["mcp", "-api", "https://relnet.example.com", "-token-file", "/home/ana/.relnet-agent-token"]
+    }
+  }
+}
+```
+
+The token can also come from the `RELNET_API_TOKEN` variable, but not from an argument.
+
+</Step>
+<Step title="Ask it for something">
+
+For example: "Ask for access to db1 on port 5432 for one hour, to check the orders migration."
+
+</Step>
+</Steps>
+
+## What the agent can do
+
+| Tool | What it does |
+|---|---|
+| `list_machines` | Lists the machines it can ask for |
+| `check_access` | Says if it reaches a machine on a port, and why |
+| `request_access` | Asks for access |
+| `request_status` | Says what came of a request |
+| `cancel_request` | Cancels one that nobody has decided |
+
+It cannot approve anything.
+
+## Decide
+
+Requests are in **Access → Temporary access** in the panel, or in the CLI:
+
+```sh
+relnet access requests -status pending
+relnet access approve areq_4x1c8v3b5n7k2m9q -ttl 30m
+relnet access deny areq_4x1c8v3b5n7k2m9q -reason "Use the replica"
+```
+
+You can give fewer ports or less time than asked for, never more. The time counts from the approval. A request that
+nobody decides expires after 24 hours.
+
+To hear about new ones, use a [webhook](/automate/webhooks), which can go to Slack. To approve some at once, use the
+[policy](/guides/policy#approve-requests-at-once).
+
+## Connect
+
+Once approved, the agent gets a `relnet up` command and the path of a file with the join key, but not the key itself.
+The machine that joins sees only what was approved, and is removed when the time is up.
+
+:::note
+`relnet up` needs root. In a container it also needs `/dev/net/tun` and the `NET_ADMIN` capability. Use a machine or
+container for the agent alone.
+:::
+
+The key file belongs to the user the agent runs as, so an agent that can read all the files of that user can read the
+key too. It works once and ends with the access.
+
+## Take it away
+
+Revoke the agent token with `relnet token revoke <id>`. That also ends the access it got by asking, with its keys and
+machines.

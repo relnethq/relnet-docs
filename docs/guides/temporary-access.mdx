@@ -50,6 +50,17 @@ In an `open` network this has no effect, because those machines already reach ea
 | `-ports` | From 1 to 64 ports, separated by commas. TCP and UDP |
 | `-ttl` | How long it lasts: 1 hour by default, 90 days at most |
 
+## Ask for access
+
+Whoever cannot give access can ask for it. People do it in **My access**, in the panel. Software uses an agent token:
+
+```sh
+RELNET_API_TOKEN=$(cat ~/.relnet-agent-token) relnet access request -target node:db1 -ports 5432 -ttl 2h -reason "Check the orders migration"
+```
+
+Somebody who may give access approves or denies it. See [AI agents](/guides/ai-agents), which also explains how to
+decide.
+
 ## See and end accesses
 
 ```sh

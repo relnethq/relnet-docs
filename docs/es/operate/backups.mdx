@@ -11,28 +11,52 @@ dos cosas controla la red, así que guarda la copia cifrada.
 
 ## Haz una copia [#make-a-copy]
 
-Para el servidor un momento, para que la copia esté completa. La primera línea crea el archivo de forma que solo root pueda leerlo:
+Crea una frase de contraseña para cifrar la copia, solo la primera vez:
 
 ```sh
-sudo install -m 600 /dev/null relnet-backup.tar.gz
+sudo sh -c 'umask 077; openssl rand -base64 32 > /root/backup-passphrase'
+```
+
+Después haz la copia. El servidor puede seguir en marcha:
+
+```sh
+sudo relnet control backup -o /root/relnet.backup \
+  -db /var/lib/relnet-control/relnet.db -passphrase-file /root/backup-passphrase
+```
+
+El archivo contiene la base de datos, su clave y las opciones. No contiene los certificados. Guárdalo en otra máquina, y la
+frase de contraseña en otro sitio. Sin `-passphrase-file` la copia no va cifrada.
+
+## Restaura la copia [#restore]
+
+En el mismo servidor, con la misma versión o una más reciente:
+
+```sh
 sudo systemctl stop relnet-control
-sudo tar -czf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
+sudo relnet control restore /root/relnet.backup \
+  -db /var/lib/relnet-control/relnet.db -passphrase-file /root/backup-passphrase
 sudo systemctl start relnet-control
 ```
 
-Mientras tanto, las máquinas con conexión directa siguen comunicándose. Las que usan el relay se reconectan cuando arranca.
+La copia se comprueba antes de cambiar nada. Los archivos que sustituye se quedan junto a la base de datos, con nombres que
+terminan en `.before-restore-` y la fecha. Bórralos cuando veas que todo va bien.
 
-Guarda la copia en otra máquina.
+Las opciones no se aplican: `control.env` se deja junto a la base de datos para que lo compares con
+`/etc/relnet/control.env`. Las máquinas añadidas después de la copia tienen que volver a unirse.
 
-## Restaura la copia o cambia de servidor [#restore-or-move-to-another-server]
+## Cambia de servidor [#move-to-another-server]
+
+Aquí se copia la carpeta entera, así que también se mueven los certificados.
 
 <Steps>
 <Step title="Apaga el servidor antiguo">
 
-Si todavía funciona, apágalo definitivamente y después haz la copia, sin la última línea:
+Apágalo definitivamente y haz la copia:
 
 ```sh
 sudo systemctl disable --now relnet-control
+sudo install -m 600 /dev/null relnet-backup.tar.gz
+sudo tar -czf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
 ```
 
 :::warning

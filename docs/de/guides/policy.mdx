@@ -50,7 +50,7 @@ gegenseitig, daher haben die Regeln zwischen ihnen keine Wirkung. Wechsle mit
 | `members` | Wer eigene Maschinen per [Single Sign-on (SSO)](/guides/sso) hinzufügen darf. |
 | `tag_owners` | Welche Tags es gibt und wer sie jeweils einer Maschine geben darf, die er per Single Sign-on (SSO) hinzufügt. |
 | `hosts` | Namen für Adressen hinter einem [Subnet-Router](/guides/subnet-routers). |
-| `auto_approvers` | Tags, deren Maschinen ohne Freigabe Routen anbieten oder Exit-Nodes sein dürfen. |
+| `auto_approvers` | Tags, deren Maschinen ohne Freigabe Routen anbieten oder Exit-Nodes sein dürfen, und [sofort genehmigte Anfragen](#approve-requests-at-once). |
 | `rules` | Was erlaubt ist. |
 | `tests` | Was zutreffen muss, damit die Richtlinie gespeichert wird. |
 
@@ -106,6 +106,22 @@ Jede Änderung erzeugt eine neue Version:
 relnet acl versions
 relnet acl rollback 3
 ```
+
+## Anfragen sofort genehmigen [#approve-requests-at-once]
+
+Manche [Zugriffsanfragen](/guides/temporary-access#ask-for-access) brauchen keine Person. Hiermit bekommen `agent:helper` und die
+Entwickler sofort Port 5432 der Staging-Maschinen, höchstens für eine Stunde:
+
+```jsonc
+"auto_approvers": {
+  "access": [
+    {"src": ["agent:helper", "group:dev"], "dst": ["tag:staging"], "ports": [5432], "max_ttl": "1h"}
+  ]
+}
+```
+
+Ein einziger Eintrag muss die ganze Anfrage abdecken: wer anfragt, das Ziel, alle Ports und die Zeit. Sonst entscheidet eine
+Person.
 
 ## Die Richtlinie in Git verwalten [#keep-the-policy-in-git]
 

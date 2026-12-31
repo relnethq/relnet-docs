@@ -1,0 +1,99 @@
+---
+title: Agentes de IA
+description: Deja que un agente de IA pida acceso por MCP y decide qué recibe.
+---
+Un agente de IA puede pedir acceso por sí mismo. Dice qué necesita, cuánto tiempo y por qué. Lo aprueba una persona, o la
+política, y termina solo.
+
+El agente usa `relnet mcp`, un servidor de [Model Context Protocol](https://modelcontextprotocol.io). Se ejecuta en el mismo
+ordenador que el agente y no abre puertos.
+
+## Configúralo [#set-it-up]
+
+<Steps>
+<Step title="Crea un token de agente">
+
+```sh
+(umask 077; relnet token create -network acme -subject agent:helper > ~/.relnet-agent-token)
+```
+
+Un token de agente solo puede pedir acceso, y solo para esa identidad. En el panel está en **Settings → API tokens**.
+
+</Step>
+<Step title="Añade relnet al agente">
+
+El programa `relnet` tiene que estar en el ordenador donde se ejecuta el agente. Puedes descargarlo de
+[Releases](https://github.com/relnethq/relnet/releases). En Claude Code:
+
+```sh
+claude mcp add relnet -- relnet mcp -api https://relnet.example.com -token-file /home/ana/.relnet-agent-token
+```
+
+En otros clientes MCP:
+
+```json
+{
+  "mcpServers": {
+    "relnet": {
+      "command": "relnet",
+      "args": ["mcp", "-api", "https://relnet.example.com", "-token-file", "/home/ana/.relnet-agent-token"]
+    }
+  }
+}
+```
+
+El token también puede venir de la variable `RELNET_API_TOKEN`, pero no de un argumento.
+
+</Step>
+<Step title="Pídele algo">
+
+Por ejemplo: «Pide acceso a db1 por el puerto 5432 durante una hora, para revisar la migración de pedidos».
+
+</Step>
+</Steps>
+
+## Qué puede hacer el agente [#what-the-agent-can-do]
+
+| Herramienta | Qué hace |
+|---|---|
+| `list_machines` | Muestra las máquinas a las que puede pedir acceso |
+| `check_access` | Dice si llega a una máquina por un puerto, y por qué |
+| `request_access` | Pide acceso |
+| `request_status` | Dice qué ha pasado con una petición |
+| `cancel_request` | Cancela una que nadie ha decidido |
+
+No puede aprobar nada.
+
+## Decide [#decide]
+
+Las peticiones están en **Access → Temporary access** en el panel, o en la CLI:
+
+```sh
+relnet access requests -status pending
+relnet access approve areq_4x1c8v3b5n7k2m9q -ttl 30m
+relnet access deny areq_4x1c8v3b5n7k2m9q -reason "Use the replica"
+```
+
+Puedes dar menos puertos o menos tiempo de lo pedido, nunca más. El tiempo cuenta desde la aprobación. Una petición que
+nadie decide caduca a las 24 horas.
+
+Para enterarte de las nuevas, usa un [webhook](/automate/webhooks), que puede ir a Slack. Para aprobar algunas al momento, usa
+la [política](/guides/policy#approve-requests-at-once).
+
+## Conéctate [#connect]
+
+Una vez aprobada, el agente recibe un comando `relnet up` y la ruta de un archivo con la clave de unión, pero no la clave.
+La máquina que se une solo ve lo aprobado y se elimina cuando se acaba el tiempo.
+
+:::note
+`relnet up` necesita root. En un contenedor también necesita `/dev/net/tun` y la capacidad `NET_ADMIN`. Usa una máquina o un
+contenedor solo para el agente.
+:::
+
+El archivo de la clave es del usuario con el que se ejecuta el agente, así que un agente que pueda leer todos los archivos de
+ese usuario también puede leer la clave. Solo sirve una vez y termina con el acceso.
+
+## Quítale el acceso [#take-it-away]
+
+Revoca el token de agente con `relnet token revoke <id>`. Así también terminan los accesos que consiguió al pedirlos, con sus
+claves y máquinas.

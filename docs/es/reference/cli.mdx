@@ -67,6 +67,10 @@ actualización.
 | `relnet acl versions` | Lista sus versiones |
 | `relnet acl rollback <version>` | Vuelve a una de ellas |
 | `relnet access create\|list\|revoke` | Gestiona los accesos temporales |
+| `relnet access request` | Pide acceso con un token de agente |
+| `relnet access requests` | Muestra las peticiones |
+| `relnet access approve\|deny <id>` | Decide sobre una |
+| `relnet mcp` | Ejecuta el servidor MCP para [agentes de IA](/guides/ai-agents) |
 | `relnet access check` | Dice si una conexión está permitida y por qué |
 
 ## Rutas y DNS [#routes-and-dns]
@@ -99,6 +103,7 @@ actualización.
 | Comando | Qué hace |
 |---|---|
 | `relnet control` | Ejecuta el servidor de control |
+| `relnet control backup\|restore` | [Copia la base de datos y su clave](/operate/backups) en un archivo, o las restaura |
 | `relnet control migrate` | Copia la base de datos entre SQLite y PostgreSQL |
 | `relnet control setup-url` | Muestra un enlace nuevo para crear la primera cuenta |
 | `relnet control reset-password\|reset-2fa <email>` | [Recupera una cuenta](/operate/recovery) |

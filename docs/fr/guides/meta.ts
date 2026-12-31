@@ -2,6 +2,6 @@
 // and rerun the translation instead of editing this copy.
 export default {
   order: 4,
-  pages: ["add-machines","policy","temporary-access","subnet-routers","exit-nodes","site-to-site","dns","users","sso"],
+  pages: ["add-machines","policy","temporary-access","ai-agents","subnet-routers","exit-nodes","site-to-site","dns","users","sso"],
   title: "Guides",
 };

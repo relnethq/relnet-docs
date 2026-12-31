@@ -47,7 +47,7 @@ rules between them have no effect. Switch with `relnet network set-policy <name>
 | `members` | Who may add their own machines with [single sign-on](/guides/sso). |
 | `tag_owners` | The tags that exist, and who may put each one on a machine they add with single sign-on. |
 | `hosts` | Names for addresses behind a [subnet router](/guides/subnet-routers). |
-| `auto_approvers` | Tags whose machines may offer routes or be exit nodes without approval. |
+| `auto_approvers` | Tags whose machines may offer routes or be exit nodes without approval, and [requests approved at once](#approve-requests-at-once). |
 | `rules` | What is allowed. |
 | `tests` | What must be true for the policy to be saved. |
 
@@ -102,6 +102,21 @@ Every change makes a new version:
 relnet acl versions
 relnet acl rollback 3
 ```
+
+## Approve requests at once
+
+Some [access requests](/guides/temporary-access#ask-for-access) do not need a person. With this, `agent:helper` and
+the developers get port 5432 of the staging machines at once, for one hour at most:
+
+```jsonc
+"auto_approvers": {
+  "access": [
+    {"src": ["agent:helper", "group:dev"], "dst": ["tag:staging"], "ports": [5432], "max_ttl": "1h"}
+  ]
+}
+```
+
+One entry must cover the whole request: who asks, the target, every port and the time. If none does, a person decides.
 
 ## Keep the policy in Git
 

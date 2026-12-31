@@ -1,0 +1,101 @@
+---
+title: Agents IA
+description: Laissez un agent IA demander un accès par MCP, et décidez de ce qu'il obtient.
+---
+Un agent IA peut demander un accès lui-même. Il dit ce dont il a besoin, pour combien de temps et pourquoi. Une personne ou la
+politique d'accès l'approuve, et l'accès prend fin tout seul.
+
+L'agent utilise `relnet mcp`, un serveur [Model Context Protocol](https://modelcontextprotocol.io). Il tourne sur le même
+ordinateur que l'agent et n'ouvre aucun port.
+
+## Mise en place [#set-it-up]
+
+<Steps>
+<Step title="Créer un jeton d'agent">
+
+```sh
+(umask 077; relnet token create -network acme -subject agent:helper > ~/.relnet-agent-token)
+```
+
+Un jeton d'agent peut seulement demander un accès, et uniquement pour cette identité. Dans le panneau, il se trouve dans
+**Settings → API tokens**.
+
+</Step>
+<Step title="Ajouter relnet à l'agent">
+
+Le programme `relnet` doit se trouver sur l'ordinateur où tourne l'agent. Vous pouvez le télécharger depuis
+[Releases](https://github.com/relnethq/relnet/releases). Dans Claude Code :
+
+```sh
+claude mcp add relnet -- relnet mcp -api https://relnet.example.com -token-file /home/ana/.relnet-agent-token
+```
+
+Dans les autres clients MCP :
+
+```json
+{
+  "mcpServers": {
+    "relnet": {
+      "command": "relnet",
+      "args": ["mcp", "-api", "https://relnet.example.com", "-token-file", "/home/ana/.relnet-agent-token"]
+    }
+  }
+}
+```
+
+Le jeton peut aussi venir de la variable `RELNET_API_TOKEN`, mais pas d'un argument.
+
+</Step>
+<Step title="Lui demander quelque chose">
+
+Par exemple : « Demande un accès à db1 sur le port 5432 pendant une heure, pour vérifier la migration des commandes. »
+
+</Step>
+</Steps>
+
+## Ce que l'agent peut faire [#what-the-agent-can-do]
+
+| Outil | Ce qu'il fait |
+|---|---|
+| `list_machines` | Liste les machines auxquelles il peut demander l'accès |
+| `check_access` | Dit s'il atteint une machine sur un port, et pourquoi |
+| `request_access` | Demande un accès |
+| `request_status` | Dit ce qu'est devenue une demande |
+| `cancel_request` | Annule une demande sur laquelle personne ne s'est prononcé |
+
+Il ne peut rien approuver.
+
+## Décider [#decide]
+
+Les demandes se trouvent dans **Access → Temporary access** dans le panneau, ou dans la CLI :
+
+```sh
+relnet access requests -status pending
+relnet access approve areq_4x1c8v3b5n7k2m9q -ttl 30m
+relnet access deny areq_4x1c8v3b5n7k2m9q -reason "Use the replica"
+```
+
+Vous pouvez accorder moins de ports ou moins de temps que demandé, jamais plus. La durée compte à partir de l'approbation. Une
+demande sur laquelle personne ne se prononce expire après 24 heures.
+
+Pour être averti des nouvelles demandes, utilisez un [webhook](/automate/webhooks), qui peut aller vers Slack. Pour en approuver
+certaines aussitôt, utilisez la [politique d'accès](/guides/policy#approve-requests-at-once).
+
+## Se connecter [#connect]
+
+Une fois la demande approuvée, l'agent reçoit une commande `relnet up` et le chemin d'un fichier contenant la clé de connexion,
+mais pas la clé elle-même. La machine qui rejoint le réseau ne voit que ce qui a été approuvé, et elle est retirée quand le temps
+est écoulé.
+
+:::note
+`relnet up` nécessite les droits root. Dans un conteneur, il lui faut aussi `/dev/net/tun` et la capacité `NET_ADMIN`. Utilisez
+une machine ou un conteneur réservé à l'agent.
+:::
+
+Le fichier de la clé appartient à l'utilisateur sous lequel tourne l'agent : un agent qui peut lire tous les fichiers de cet
+utilisateur peut donc aussi lire la clé. Elle ne sert qu'une fois et prend fin avec l'accès.
+
+## Retirer l'accès [#take-it-away]
+
+Révoquez le jeton d'agent avec `relnet token revoke <id>`. Cela met aussi fin aux accès qu'il a obtenus en les demandant, avec
+leurs clés et leurs machines.

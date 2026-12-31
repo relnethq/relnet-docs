@@ -1,0 +1,100 @@
+---
+title: KI-Agenten
+description: Lass einen KI-Agenten über MCP Zugriff anfordern und entscheide, was er bekommt.
+---
+Ein KI-Agent kann selbst Zugriff anfordern. Er sagt, was er braucht, wie lange und warum. Eine Person oder die
+Zugriffsrichtlinie genehmigt es, und der Zugriff endet von selbst.
+
+Der Agent verwendet `relnet mcp`, einen Server für das [Model Context Protocol](https://modelcontextprotocol.io). Er läuft auf
+demselben Computer wie der Agent und öffnet keine Ports.
+
+## Einrichten [#set-it-up]
+
+<Steps>
+<Step title="Agent-Token erstellen">
+
+```sh
+(umask 077; relnet token create -network acme -subject agent:helper > ~/.relnet-agent-token)
+```
+
+Ein Agent-Token kann nur Zugriff anfordern, und nur für diese eine Identität. Im Panel findest du es unter **Settings → API
+tokens**.
+
+</Step>
+<Step title="relnet zum Agenten hinzufügen">
+
+Das Programm `relnet` muss auf dem Computer liegen, auf dem der Agent läuft. Du kannst es unter
+[Releases](https://github.com/relnethq/relnet/releases) herunterladen. In Claude Code:
+
+```sh
+claude mcp add relnet -- relnet mcp -api https://relnet.example.com -token-file /home/ana/.relnet-agent-token
+```
+
+In anderen MCP-Clients:
+
+```json
+{
+  "mcpServers": {
+    "relnet": {
+      "command": "relnet",
+      "args": ["mcp", "-api", "https://relnet.example.com", "-token-file", "/home/ana/.relnet-agent-token"]
+    }
+  }
+}
+```
+
+Das Token kann auch aus der Variable `RELNET_API_TOKEN` kommen, aber nicht aus einem Argument.
+
+</Step>
+<Step title="Um etwas bitten">
+
+Zum Beispiel: „Fordere für eine Stunde Zugriff auf db1 über Port 5432 an, um die Migration der Bestellungen zu prüfen.“
+
+</Step>
+</Steps>
+
+## Was der Agent kann [#what-the-agent-can-do]
+
+| Tool | Was es macht |
+|---|---|
+| `list_machines` | Listet die Maschinen auf, für die er Zugriff anfordern kann |
+| `check_access` | Sagt, ob er eine Maschine über einen Port erreicht, und warum |
+| `request_access` | Fordert Zugriff an |
+| `request_status` | Sagt, was aus einer Anfrage geworden ist |
+| `cancel_request` | Zieht eine Anfrage zurück, über die noch niemand entschieden hat |
+
+Genehmigen kann er nichts.
+
+## Entscheiden [#decide]
+
+Die Anfragen stehen im Panel unter **Access → Temporary access** oder in der CLI:
+
+```sh
+relnet access requests -status pending
+relnet access approve areq_4x1c8v3b5n7k2m9q -ttl 30m
+relnet access deny areq_4x1c8v3b5n7k2m9q -reason "Use the replica"
+```
+
+Du kannst weniger Ports oder weniger Zeit geben als angefordert, nie mehr. Die Zeit zählt ab der Genehmigung. Eine Anfrage,
+über die niemand entscheidet, läuft nach 24 Stunden ab.
+
+Um von neuen Anfragen zu erfahren, verwende einen [Webhook](/automate/webhooks), der auch an Slack gehen kann. Um manche sofort zu
+genehmigen, verwende die [Zugriffsrichtlinie](/guides/policy#approve-requests-at-once).
+
+## Verbinden [#connect]
+
+Nach der Genehmigung bekommt der Agent einen `relnet up`-Befehl und den Pfad einer Datei mit dem Join-Key, aber nicht den Key
+selbst. Die Maschine, die beitritt, sieht nur das Genehmigte und wird entfernt, wenn die Zeit abgelaufen ist.
+
+:::note
+`relnet up` braucht root. In einem Container braucht es außerdem `/dev/net/tun` und die Capability `NET_ADMIN`. Verwende eine
+Maschine oder einen Container nur für den Agenten.
+:::
+
+Die Datei mit dem Key gehört dem Benutzer, unter dem der Agent läuft. Ein Agent, der alle Dateien dieses Benutzers lesen kann,
+kann also auch den Key lesen. Er funktioniert nur einmal und endet mit dem Zugriff.
+
+## Zugriff entziehen [#take-it-away]
+
+Widerrufe das Agent-Token mit `relnet token revoke <id>`. Damit enden auch die Zugriffe, die der Agent angefordert hat, samt
+ihren Keys und Maschinen.

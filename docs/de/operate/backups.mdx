@@ -13,28 +13,52 @@ kontrolliert das Netzwerk. Speichere die Kopie deshalb verschlüsselt.
 
 ## Kopie erstellen [#make-a-copy]
 
-Stoppe den Server kurz, damit die Kopie vollständig ist. Die erste Zeile legt die Datei so an, dass nur root sie lesen kann:
+Erstelle eine Passphrase, um die Kopie zu verschlüsseln, nur beim ersten Mal:
 
 ```sh
-sudo install -m 600 /dev/null relnet-backup.tar.gz
+sudo sh -c 'umask 077; openssl rand -base64 32 > /root/backup-passphrase'
+```
+
+Erstelle dann die Kopie. Der Server kann dabei weiterlaufen:
+
+```sh
+sudo relnet control backup -o /root/relnet.backup \
+  -db /var/lib/relnet-control/relnet.db -passphrase-file /root/backup-passphrase
+```
+
+Die Datei enthält die Datenbank, ihren Schlüssel und die Optionen. Die Zertifikate sind nicht dabei. Bewahre sie auf einer
+anderen Maschine auf und die Passphrase an einem anderen Ort. Ohne `-passphrase-file` ist die Kopie nicht verschlüsselt.
+
+## Wiederherstellen [#restore]
+
+Auf demselben Server, mit derselben Version oder einer neueren:
+
+```sh
 sudo systemctl stop relnet-control
-sudo tar -czf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
+sudo relnet control restore /root/relnet.backup \
+  -db /var/lib/relnet-control/relnet.db -passphrase-file /root/backup-passphrase
 sudo systemctl start relnet-control
 ```
 
-Maschinen mit direkter Verbindung kommunizieren in der Zwischenzeit weiter. Maschinen, die das Relay nutzen, verbinden sich neu, sobald es wieder startet.
+Die Kopie wird geprüft, bevor sich etwas ändert. Die ersetzten Dateien bleiben neben der Datenbank liegen, mit Namen, die auf
+`.before-restore-` und das Datum enden. Lösche sie, wenn alles funktioniert.
 
-Bewahre die Kopie auf einer anderen Maschine auf.
+Die Optionen werden nicht übernommen: `control.env` liegt danach neben der Datenbank, damit du sie mit
+`/etc/relnet/control.env` vergleichen kannst. Maschinen, die nach der Kopie dazukamen, müssen neu beitreten.
 
-## Wiederherstellen oder auf einen anderen Server umziehen [#restore-or-move-to-another-server]
+## Auf einen anderen Server umziehen [#move-to-another-server]
+
+Hier wird der ganze Ordner kopiert, also ziehen auch die Zertifikate um.
 
 <Steps>
 <Step title="Alten Server stoppen">
 
-Wenn er noch funktioniert, schalte ihn endgültig ab und erstelle dann die Kopie, ohne die letzte Zeile:
+Schalte ihn endgültig ab und erstelle die Kopie:
 
 ```sh
 sudo systemctl disable --now relnet-control
+sudo install -m 600 /dev/null relnet-backup.tar.gz
+sudo tar -czf relnet-backup.tar.gz -C / var/lib/relnet-control etc/relnet
 ```
 
 :::warning

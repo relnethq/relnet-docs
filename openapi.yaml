@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: relnet control API
-  version: 0.12.0
+  version: 0.13.0
   summary: Management layer for WireGuard. Ephemeral, API-first connectivity.
   description: |
     Control plane of relnet, a management layer on top of WireGuard: it hands
@@ -16,7 +16,7 @@ info:
     ## Conventions
 
     - **IDs** are opaque strings with a type prefix (`net_`, `tok_`, `ak_`,
-      `node_`, `acc_`, `evt_`, `wh_`, `whd_`, `usr_`, `lgn_`, `inv_`, `role_`). Network path parameters also
+      `node_`, `acc_`, `areq_`, `evt_`, `wh_`, `whd_`, `usr_`, `lgn_`, `inv_`, `role_`). Network path parameters also
       accept the network name.
     - **Secrets** (API tokens, auth keys, join keys, node keys, webhook
       signing secrets `whsec_`) are returned exactly once, in the response
@@ -44,11 +44,12 @@ info:
 
     ## Authentication
 
-    Three bearer credentials, all sent as `Authorization: Bearer <secret>`:
+    Four bearer credentials, all sent as `Authorization: Bearer <secret>`:
 
     | Credential | Prefix  | Used for |
     |------------|---------|----------|
     | API token  | `rlt_`  | administration. Server-scoped (all networks) or network-scoped. |
+    | Agent token | `rlg_` | an API token of an agent (0.13.0): only asks for access, for itself. |
     | Auth key   | `rla_`  | only `POST /v1/register`. Join keys minted by access grants are auth keys. |
     | Node key   | `rln_`  | a registered node talking about itself (`/v1/self/...`) and its relay connection (`/v1/relay`). |
 
@@ -58,6 +59,15 @@ info:
     events. Anything not tied to one network (creating or deleting networks,
     server-scoped tokens, events without a network) needs a server-scoped
     token. Resources of other networks are reported as `404`.
+
+    An **agent token** (0.13.0) is an API token created with a `subject`,
+    `agent:<name>`, and a `network`, both fixed for its whole life (a
+    rotation keeps them). It is for software that may ask for access but
+    not give it: it is no admin, has no permission and gets `403 forbidden`
+    on every route that takes an API token but these: `GET /v1/whoami`,
+    `GET /v1/me/targets`, `GET /v1/me/access`, `POST /v1/me/access/check`
+    and `/v1/me/access-requests` with everything under it. A route added
+    later is closed to it unless this list says otherwise.
 
     ## Network policy and rules
 
@@ -181,6 +191,13 @@ info:
     (`status: disabled`, event `webhook.disabled`); re-enabling it resumes
     from the event that failed. Redirects are never followed.
 
+    **Slack** (0.13.0): when the host of `url` is exactly `hooks.slack.com`
+    (an incoming webhook), the body is `{"text": "..."}` instead of the
+    `Event`: a short sentence about it and, when the server knows its
+    public URL, a link to the panel. `&`, `<` and `>` in names and reasons
+    are escaped as Slack asks, so none of them can mention people or forge
+    a link. Headers, retries and order are the same.
+
     ## Internal DNS
 
     Every agent runs a small authoritative resolver on its own mesh IP and
@@ -216,6 +233,40 @@ info:
     Allow-only: whatever is not allowed is closed. Nodes that joined with a
     join key are never matched by the ACL (they reach only their grant).
     Rules carry `source: acl` and `acl_rule: "v<N>:<rule id>"` in the map.
+
+    ## Access requests (0.13.0)
+
+    Somebody who may not grant access asks for it: a person signed in to
+    the panel, for `user:<email>`, or an agent token, for its own
+    `agent:<name>`. Whom it is for always comes from the credential, never
+    from the body.
+
+    - **Asking** (`/v1/me/access-requests`): a target, ports, a duration
+      and a reason, among what `GET /v1/me/targets` lists or any other
+      target a grant takes. A requester only ever sees their own requests
+      (anybody else's is `404`), has at most 20 pending (`409
+      request_limit`) and makes at most 60 an hour (`429 rate_limited`).
+    - **Deciding** (`/v1/networks/{network}/access-requests`): `access:read`
+      sees them, `access:write` approves or denies. Whoever approves may
+      give fewer of the ports asked for or a shorter duration, never more.
+      The duration counts from the approval, and the target is validated
+      again then. The access grant is created in the same transaction. Of
+      two decisions at once one wins; the other gets `409
+      request_not_pending`.
+    - **Status**: `pending` → `approved`, `denied`, `cancelled` (by whoever
+      asked, or because their account or token was deleted) or `expired`
+      (nobody decided in 24 h). None of them changes again; what happens to
+      the grant afterwards is in `AccessRequest.access`.
+    - **Join key**: approving mints none. The agent gets it with `POST
+      /v1/me/access-requests/{id}/claim`, once, while the grant is active;
+      whoever approved never sees it and it is in no event. A person needs
+      none: the grant is for the machines they already have.
+    - **Without waiting**: `auto_approvers.access` in the ACL document
+      lists who gets what at once. A request that fits one of its rules is
+      created already `approved`, with `decided_by: auto:policy`.
+
+    `reason` is text of whoever asks. Show it as text, never as markup, and
+    do not let software act on it.
 
     ## Key rotation
 
@@ -510,7 +561,7 @@ info:
     - **Every account**, whatever its role (next section), uses
       `/v1/me`: their own machines (`owner` = them), a single-use personal
       auth key (1 h) to enroll a new one, the access grants that name them
-      or their machines, and their password.
+      or their machines, their access requests (0.13.0), and their password.
     - **No email recovery**: `relnet control reset-password <email>`, run
       on the server, sets a new random password.
     - **Two-factor sign-in** (0.12.0, optional per account): TOTP codes of
@@ -545,8 +596,8 @@ info:
     | any of them | `GET /v1/networks`, `GET /v1/networks/{network}` |
     | `machines:read` | `GET /nodes`, `/nodes/{id}` |
     | `machines:write` | `PATCH`, `DELETE /nodes/{id}`; `POST /nodes/{id}/rotate`, `/renew`, `/disable`, `/enable`; `POST`, `DELETE /nodes/{id}/update` |
-    | `access:read` | `GET /access`, `/access/{id}`; `POST /access/check` |
-    | `access:write` | `POST /access`; `PATCH`, `DELETE /access/{id}` |
+    | `access:read` | `GET /access`, `/access/{id}`; `POST /access/check`; `GET /access-requests`, `/access-requests/{id}` |
+    | `access:write` | `POST /access`; `PATCH`, `DELETE /access/{id}`; `POST /access-requests/{id}/approve`, `/deny` |
     | `policy:read` | `GET /acl`, `/acl/versions`, `/acl/versions/{version}`; `POST /acl/validate` |
     | `policy:write` | `PUT /acl`, `POST /acl/rollback` |
     | `routes:read` | `GET /routes` |
@@ -603,6 +654,19 @@ info:
 
     ## Versions
 
+    - **0.13.0**: agent tokens (`ApiTokenCreate.subject`,
+      `ApiToken.subject`, `Whoami.subject`, prefix `rlg_`) and access
+      requests: `GET /v1/me/targets`, `POST /v1/me/access/check`,
+      `/v1/me/access-requests` (with `/{id}` and `/{id}/claim`),
+      `/v1/networks/{network}/access-requests` (with `/{id}`,
+      `/{id}/approve` and `/{id}/deny`), `auto_approvers.access` in the ACL
+      document, events `access_request.created`, `.approved`, `.denied`,
+      `.cancelled` and `.expired`, problem codes `request_not_pending`,
+      `request_not_approved`, `request_claimed`, `request_limit` and
+      `requester_gone`. `GET
+      /v1/me/access` also answers for an agent token. Webhooks to
+      `hooks.slack.com` get a Slack message. Additive, except that last
+      one.
     - **0.12.0**: custom roles (`GET`/`POST /v1/roles`,
       `PATCH`/`DELETE /v1/roles/{id}`), `PATCH /v1/users/{id}` changes the
       role of an account, `InviteCreate.role`, `Invite.role` may be any
@@ -732,6 +796,8 @@ tags:
     description: Machines and agents in a network, each with a WireGuard public key and a mesh IP.
   - name: access
     description: Temporary grants from a subject to a target on given ports.
+  - name: access-requests
+    description: Asking for a temporary grant, and deciding on it (0.13.0).
   - name: self
     description: Endpoints used by nodes themselves.
   - name: events
@@ -753,7 +819,7 @@ tags:
   - name: accounts
     description: Self-hosted login — local accounts, sessions, setup, invitations (0.10.0) and roles (0.12.0).
   - name: me
-    description: The signed-in person's own machines and access (0.10.0).
+    description: The signed-in person's own machines and access (0.10.0), and an agent token's access (0.13.0).
   - name: meta
     description: The API contract itself.
 
@@ -890,7 +956,8 @@ paths:
       description: |
         Without `network`, creates a server-scoped token (requires a
         server-scoped caller). A network-scoped caller can only create tokens
-        for its own network.
+        for its own network. 0.13.0: with `subject` (`agent:<name>`), which
+        needs `network`, creates an agent token.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -917,6 +984,11 @@ paths:
       tags: [api-tokens]
       operationId: deleteApiToken
       summary: Delete (revoke) an API token
+      description: |
+        Of an agent token (0.13.0) it also cancels the pending access
+        requests and revokes the active grants its requests became, as
+        `DELETE /v1/networks/{network}/access/{id}` does. Grants made for
+        the same subject with `POST /v1/networks/{network}/access` stay.
       responses:
         "204": { description: Deleted }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1263,6 +1335,118 @@ paths:
         "204": { description: Revoked }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/networks/{network}/access-requests:
+    parameters:
+      - $ref: "#/components/parameters/Network"
+    get:
+      tags: [access-requests]
+      operationId: listAccessRequests
+      summary: List the access requests of the network (0.13.0)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/AccessRequestStatus" }
+      responses:
+        "200":
+          description: Page of requests, oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/networks/{network}/access-requests/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Network"
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [access-requests]
+      operationId: getAccessRequest
+      summary: Get an access request (0.13.0)
+      responses:
+        "200":
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/networks/{network}/access-requests/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/Network"
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [access-requests]
+      operationId: approveAccessRequest
+      summary: Approve a pending request, or part of it (0.13.0)
+      description: |
+        Creates the access grant, whose duration counts from now. `ports`
+        may leave out some of the ports asked for and `ttl` may be shorter;
+        more than what was asked for is `422`, as is a target that no
+        longer exists. An empty body gives what was asked for. Emits
+        `access_request.approved` and `access.created`. No join key: the
+        agent claims it. `409 request_not_pending` if it was decided,
+        cancelled or expired meanwhile, `409 requester_gone` if the agent
+        token that asked expired.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessRequestApprove" }
+            example: { ports: [5432], ttl: 30m }
+      responses:
+        "200":
+          description: The request, approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/networks/{network}/access-requests/{id}/deny:
+    parameters:
+      - $ref: "#/components/parameters/Network"
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [access-requests]
+      operationId: denyAccessRequest
+      summary: Deny a pending request (0.13.0)
+      description: |
+        `reason` is shown to whoever asked. Emits `access_request.denied`.
+        `409 request_not_pending` if it is not pending any more.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessRequestDeny" }
+            example: { reason: Use the staging database }
+      responses:
+        "200":
+          description: The request, denied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
 
   /v1/register:
     post:
@@ -2068,7 +2252,8 @@ paths:
         Returns the token with a new secret; the old one keeps working for
         `grace` (default 1h, at most 7d) so scripts can be updated. A
         network-scoped token may rotate only tokens of its network; a
-        server-scoped token only with a server-scoped token. Emits
+        server-scoped token only with a server-scoped token. An agent token
+        keeps its network and subject, and cannot rotate itself. Emits
         `api_token.rotated`.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2656,6 +2841,62 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+    patch:
+      tags: [cluster]
+      operationId: setUpdateCheck
+      summary: Turn the search for new releases on or off (server admins, 0.12.0)
+      description: |
+        Off, the server asks `-update-source` for nothing and announces no
+        update. It survives restarts. Emits `server.update_check_changed`.
+        `409 update_check_locked` when `Release.switchable` is false: no
+        `-update-source`, or `-update-check=false`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: Release status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Release" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/server/update:
+    post:
+      tags: [cluster]
+      operationId: updateServer
+      summary: Update this control server to the latest release (server admins, 0.12.0)
+      description: |
+        Asks the updater the installer sets up to install `Release.latest`:
+        it checks the signature, copies the database, restarts the server
+        and goes back to the previous version if the new one does not
+        answer. Follow it in `Release.self_update`; the API does not answer
+        for a few seconds while it restarts. Emits
+        `server.update_requested`. `409 update_not_available` without an
+        updater (`self_update` null) or a newer release; `409 conflict` while
+        another update is under way.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Ordered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Release" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /v1/cluster/relay:
     get:
       tags: [cluster]
@@ -2735,7 +2976,7 @@ paths:
       summary: The calling API token or session, and what it may do
       description: |
         Any API token or session, whatever its role. 0.12.0: `admin` and
-        `permissions`.
+        `permissions`. 0.13.0: `subject`, for an agent token.
       responses:
         "200":
           description: The caller
@@ -3089,6 +3330,9 @@ paths:
       tags: [me]
       operationId: listMyAccess
       summary: Active access grants naming the person (user:<email>) or one of their machines
+      description: |
+        0.13.0: also for an agent token: the active grants of its own
+        `agent:<name>` in its network.
       security: [{ session: [] }, { apiToken: [] }]
       responses:
         "200":
@@ -3098,6 +3342,180 @@ paths:
               schema: { $ref: "#/components/schemas/AccessList" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/me/targets:
+    get:
+      tags: [me, access-requests]
+      operationId: listMyTargets
+      summary: What the caller may ask access to (0.13.0)
+      description: |
+        The names and tags of the network's live machines, and nothing else
+        about them. Machines that joined with a join key are left out: they
+        cannot be a target. A person with a local account, or an agent
+        token.
+      security: [{ session: [] }, { apiToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/MyNetwork"
+      responses:
+        "200":
+          description: Machines, by name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyTargets" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/me/access/check:
+    post:
+      tags: [me, access-requests]
+      operationId: checkMyAccess
+      summary: Can the caller reach `target` on a port right now? (0.13.0)
+      description: |
+        `POST /v1/networks/{network}/access/check` with `from` fixed: the
+        person's `user:<email>`, or the agent token's `agent:<name>`. Read
+        only (no event; `Idempotency-Key` is not needed). The answer says
+        less than that one's: no address and no router.
+      security: [{ session: [] }, { apiToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MyAccessCheck" }
+            example: { target: "node:postgres-prod", port: 5432 }
+      responses:
+        "200":
+          description: Verdict
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyAccessCheckResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /v1/me/access-requests:
+    get:
+      tags: [me, access-requests]
+      operationId: listMyAccessRequests
+      summary: The caller's own access requests (0.13.0)
+      security: [{ session: [] }, { apiToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/AccessRequestStatus" }
+      responses:
+        "200":
+          description: Page of requests, oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [me, access-requests]
+      operationId: createAccessRequest
+      summary: Ask for temporary access (0.13.0)
+      description: |
+        For the caller: a person with a local account asks for
+        `user:<email>` and an agent token for its `agent:<name>`. Emits
+        `access_request.created`. When `auto_approvers.access` of the ACL
+        covers it, the answer is already `approved` (`decided_by:
+        auto:policy`) and `access_request.approved` and `access.created`
+        follow. With 20 requests pending already: `409 request_limit`.
+        After 60 in an hour, whatever became of them: `429 rate_limited`.
+      security: [{ session: [] }, { apiToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessRequestCreate" }
+            example:
+              target: node:postgres-prod
+              ports: [5432]
+              ttl: 1h
+              reason: Check the migration of the orders table
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/me/access-requests/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [me, access-requests]
+      operationId: getMyAccessRequest
+      summary: One of the caller's own access requests (0.13.0)
+      security: [{ session: [] }, { apiToken: [] }]
+      responses:
+        "200":
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [me, access-requests]
+      operationId: cancelAccessRequest
+      summary: Cancel a pending request of the caller (0.13.0)
+      description: |
+        It stays, as `cancelled`; emits `access_request.cancelled`. `409
+        request_not_pending` once it is decided: a grant already given is
+        for an admin to revoke.
+      security: [{ session: [] }, { apiToken: [] }]
+      responses:
+        "204": { description: Cancelled }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/me/access-requests/{id}/claim:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [me, access-requests]
+      operationId: claimAccessRequest
+      summary: Get the join key of an approved request, once (agent tokens only, 0.13.0)
+      description: |
+        Mints the grant's join key: single use, ephemeral, expires with the
+        grant. It is shown only here, and only to the agent token that made
+        the request (`403` for a person: their grant needs no key). `409
+        request_not_approved` while it is not approved, `409
+        access_not_active` when the grant expired or was revoked, `409
+        request_claimed` the second time. A retry with the same
+        `Idempotency-Key` replays the first answer.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: The join key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestClaim" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /v1/me/password:
     put:
@@ -3347,7 +3765,7 @@ components:
     apiToken:
       type: http
       scheme: bearer
-      description: API token (`rlt_...`).
+      description: API token (`rlt_...`), or an agent token (`rlg_...`) on the few routes open to it.
     authKey:
       type: http
       scheme: bearer
@@ -3398,6 +3816,15 @@ components:
       in: query
       description: Opaque cursor from a previous page's `next_cursor`.
       schema: { type: string }
+    MyNetwork:
+      name: network
+      in: query
+      required: false
+      description: |
+        Network ID or name, one of the caller's (`Me.networks`, or the agent
+        token's own; `404` otherwise). May be left out when there is only
+        one; `422` when there are several.
+      schema: { type: string }
     NodeRef:
       name: id
       in: path
@@ -3446,7 +3873,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
-      description: Conflicts with existing state (`conflict`, `name_taken`, `node_referenced`, `idempotency_in_progress`, `key_reused`, `user_email_conflict`, `user_email_named`, `invite_email_mismatch`, `last_admin`, `not_local_account`, `role_name_taken`, `role_limit`, `role_in_use`, `role_builtin`)
+      description: Conflicts with existing state (`conflict`, `name_taken`, `node_referenced`, `idempotency_in_progress`, `key_reused`, `user_email_conflict`, `user_email_named`, `invite_email_mismatch`, `last_admin`, `not_local_account`, `role_name_taken`, `role_limit`, `role_in_use`, `role_builtin`, `access_not_active`, `request_not_pending`, `request_not_approved`, `request_claimed`, `request_limit`, `requester_gone`)
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -3559,6 +3986,11 @@ components:
             - user_email_named
             - invite_email_mismatch
             - unsupported_media_type
+            - request_not_pending
+            - request_not_approved
+            - request_claimed
+            - request_limit
+            - requester_gone
         detail: { type: string }
         errors:
           type: array
@@ -3690,6 +4122,10 @@ components:
         created_by:
           type: [string, "null"]
           description: 0.12.0, who created it, `user:<email>` or `token:<id>`; null = unknown (created before 0.12.0, or not through this endpoint).
+        subject:
+          type: [string, "null"]
+          description: 0.13.0, `agent:<name>` for an agent token, which can only ask for access for that subject; null for every other token.
+          examples: ["agent:deploy-bot"]
     ApiTokenCreate:
       type: object
       additionalProperties: false
@@ -3697,13 +4133,18 @@ components:
         network: { type: string, description: "Network ID or name; omit for a server-scoped token." }
         description: { type: string, maxLength: 200 }
         ttl: { $ref: "#/components/schemas/Ttl" }
+        subject:
+          type: string
+          pattern: "^agent:[A-Za-z0-9._@+-]{1,128}$"
+          description: 0.13.0, makes it an agent token; needs `network`.
+          examples: ["agent:deploy-bot"]
     ApiTokenCreated:
       allOf:
         - $ref: "#/components/schemas/ApiToken"
         - type: object
           required: [token]
           properties:
-            token: { type: string, examples: ["rlt_..."] }
+            token: { type: string, examples: ["rlt_...", "rlg_..."] }
     ApiTokenList:
       type: object
       required: [data, next_cursor]
@@ -4177,7 +4618,7 @@ components:
                     drops: { type: integer, format: int64, description: Packets dropped (queue full, link down, denied). }
     Release:
       type: object
-      required: [enabled, current, latest, url, checked_at, error, update_available, manifest, cached, verified]
+      required: [enabled, current, latest, url, checked_at, error, update_available, manifest, cached, verified, self_update, switchable]
       description: 0.9.0, `GET /v1/server/release`.
       properties:
         enabled:
@@ -4192,6 +4633,36 @@ components:
         manifest: { type: [string, "null"], description: "0.11.0: version of the last manifest read from `-update-source` (null = none).", examples: ["v0.8.0"] }
         cached: { type: boolean, description: "0.11.0: every binary of that manifest is stored and can be served." }
         verified: { type: boolean, description: "0.11.0: its signature checks out with the control's compiled keys." }
+        self_update:
+          description: "0.12.0: the last update of this server ordered with `POST /v1/server/update`; null = it has no updater (not installed with the installer, or several instances)."
+          anyOf:
+            - $ref: "#/components/schemas/ServerSelfUpdate"
+            - type: "null"
+        switchable: { type: boolean, description: "0.12.0: `PATCH /v1/server/release` can turn the check on and off." }
+    ServerSelfUpdate:
+      type: object
+      required: [state, version, percent, error, at]
+      properties:
+        state: { type: string, enum: [none, pending, downloading, installing, done, failed] }
+        version: { type: [string, "null"], examples: ["v0.9.0"] }
+        percent: { type: integer, minimum: 0, maximum: 100, description: Of the download. }
+        error: { type: [string, "null"], description: "Why it failed; the server runs the version it had." }
+        at: { type: [string, "null"], format: date-time }
+    ServerUpdateCheckChangedData:
+      description: "`server.update_check_changed` (0.12.0)."
+      type: object
+      required: [enabled, by]
+      properties:
+        enabled: { type: boolean }
+        by: { type: string }
+    ServerUpdateRequestedData:
+      description: "`server.update_requested` (0.12.0)."
+      type: object
+      required: [version, previous_version, by]
+      properties:
+        version: { type: string }
+        previous_version: { type: string }
+        by: { type: string }
     InstanceList:
       type: object
       required: [data, next_cursor]
@@ -4797,6 +5268,187 @@ components:
         data: { type: array, items: { $ref: "#/components/schemas/Access" } }
         next_cursor: { type: [string, "null"] }
 
+    AccessRequestStatus:
+      type: string
+      enum: [pending, approved, denied, cancelled, expired]
+      description: |
+        `pending`: nobody decided yet. `approved`: it became a grant
+        (`access`). `denied`: see `decision_reason`. `cancelled`: by whoever
+        asked, or because their account or token was deleted. `expired`:
+        nobody decided in 24 h.
+    AccessRequest:
+      type: object
+      required: [id, network_id, subject, target, ports, ttl, reason, status, created_at, expires_at, decided_at, decided_by, decision_reason, access, claimed_at]
+      description: What was asked for, who decided and what came of it. The first fields never change.
+      properties:
+        id: { type: string, examples: ["areq_4x1c8v3b5n7k2m9q"] }
+        network_id: { type: string }
+        subject:
+          type: string
+          description: Whom it is for, `user:<email>` or `agent:<name>`.
+          examples: ["agent:deploy-bot", "user:alice@example.com"]
+        target: { type: string, description: As in `Access`., examples: ["node:postgres-prod"] }
+        ports:
+          type: array
+          description: The ports asked for; `access.ports` are the ones given.
+          minItems: 1
+          maxItems: 64
+          items: { type: integer, minimum: 1, maximum: 65535 }
+        ttl:
+          allOf: [{ $ref: "#/components/schemas/Ttl" }]
+          description: The duration asked for, counted from the approval.
+        reason: { type: string, maxLength: 200, description: Text of whoever asks; untrusted. }
+        status: { $ref: "#/components/schemas/AccessRequestStatus" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: "When a pending request expires, 24 h after it was created." }
+        decided_at:
+          type: [string, "null"]
+          format: date-time
+          description: When it stopped being pending, whatever the status.
+        decided_by:
+          type: [string, "null"]
+          description: |
+            `user:<email>` or `token:<id>` of whoever approved, denied or
+            cancelled it, or `auto:policy` (`auto_approvers.access`); null
+            while pending and when it expired.
+        decision_reason: { type: string, maxLength: 200, description: Why it was denied; may be empty. }
+        access:
+          description: The grant it became, as it is now; null unless `approved`.
+          oneOf:
+            - $ref: "#/components/schemas/AccessRequestAccess"
+            - type: "null"
+        claimed_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the agent claimed the join key; always null for a person's.
+      example:
+        id: areq_4x1c8v3b5n7k2m9q
+        network_id: net_7k2m9q4x1c8v3b5n
+        subject: agent:deploy-bot
+        target: node:postgres-prod
+        ports: [22, 5432]
+        ttl: 1h
+        reason: Check the migration of the orders table
+        status: approved
+        created_at: "2026-01-15T10:00:00Z"
+        expires_at: "2026-01-16T10:00:00Z"
+        decided_at: "2026-01-15T10:04:00Z"
+        decided_by: user:alice@example.com
+        decision_reason: ""
+        access: { id: acc_9q4x1c8v3b5n7k2m, ports: [5432], status: active, expires_at: "2026-01-15T10:34:00Z" }
+        claimed_at: null
+    AccessRequestAccess:
+      type: object
+      required: [id, ports, status, expires_at]
+      properties:
+        id: { type: string, description: "See `GET /v1/me/access` or `GET /v1/networks/{network}/access/{id}`." }
+        ports: { type: array, items: { type: integer } }
+        status: { $ref: "#/components/schemas/AccessStatus" }
+        expires_at: { type: string, format: date-time }
+    AccessRequestCreate:
+      type: object
+      required: [target, ports, reason]
+      additionalProperties: false
+      properties:
+        network: { type: string, description: "Network ID or name, one of the caller's; may be left out when there is only one." }
+        target: { type: string, description: As in `AccessCreate`. }
+        ports:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: { type: integer, minimum: 1, maximum: 65535 }
+        ttl:
+          allOf: [{ $ref: "#/components/schemas/Ttl" }]
+          description: Default 1h, max 90d.
+        reason: { type: string, minLength: 1, maxLength: 200, description: "Kept as one line; control and invisible characters are `422`." }
+    AccessRequestApprove:
+      type: object
+      additionalProperties: false
+      properties:
+        ports:
+          type: array
+          description: Some of the ports asked for; left out, all of them.
+          minItems: 1
+          maxItems: 64
+          items: { type: integer, minimum: 1, maximum: 65535 }
+        ttl:
+          allOf: [{ $ref: "#/components/schemas/Ttl" }]
+          description: At most the one asked for, which is the default.
+    AccessRequestDeny:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 200 }
+    AccessRequestClaim:
+      type: object
+      required: [access_id, join_key, expires_at]
+      properties:
+        access_id: { type: string }
+        join_key:
+          type: string
+          description: Single use; for `relnet up`. Shown only here.
+          examples: ["rla_..."]
+        expires_at: { type: string, format: date-time, description: When the grant and the key expire. }
+    AccessRequestList:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AccessRequest" } }
+        next_cursor: { type: [string, "null"] }
+    AccessRequestEventData:
+      description: "`access_request.*` (0.13.0): the request, never a join key."
+      allOf:
+        - $ref: "#/components/schemas/AccessRequest"
+        - type: object
+          required: [url]
+          properties:
+            url:
+              type: [string, "null"]
+              description: The panel's page of access requests; null when the server does not know its public URL.
+    MyTargets:
+      type: object
+      required: [network, machines]
+      properties:
+        network: { $ref: "#/components/schemas/NetworkRef" }
+        machines:
+          type: array
+          items:
+            type: object
+            required: [name, tags]
+            properties:
+              name: { type: string, description: "Ask for `node:<name>`." }
+              tags: { type: array, items: { $ref: "#/components/schemas/Tag" }, description: "Ask for `tag:<tag>`." }
+      example:
+        network: { id: net_7k2m9q4x1c8v3b5n, name: lab }
+        machines: [{ name: postgres-prod, tags: [db] }]
+    MyAccessCheck:
+      type: object
+      required: [target, port]
+      additionalProperties: false
+      properties:
+        network: { type: string, description: As in `AccessRequestCreate`. }
+        target:
+          type: string
+          description: |
+            `node:<name>` or `host:<name>`: one destination. A `tag:` or
+            `cidr:` grant is checked through one of the machines or hosts
+            it covers (`422` otherwise).
+          examples: ["node:postgres-prod"]
+        port: { type: integer, minimum: 1, maximum: 65535 }
+    MyAccessCheckResult:
+      type: object
+      required: [allowed, reason, access_ids]
+      properties:
+        allowed: { type: boolean }
+        reason:
+          type: string
+          enum: [open_mesh, grant, acl, no_grant, identity_restricted, same_node, node_disabled]
+          description: As in `AccessCheckResult`.
+        access_ids:
+          type: array
+          description: The caller's active grants that allow it.
+          items: { type: string }
+
     EventType:
       type: string
       enum:
@@ -4841,8 +5493,15 @@ components:
         - user.totp_enabled
         - user.totp_disabled
         - role.created
+        - server.update_requested
+        - server.update_check_changed
         - role.updated
         - role.deleted
+        - access_request.created
+        - access_request.approved
+        - access_request.denied
+        - access_request.cancelled
+        - access_request.expired
       description: |
         `data` by type (snapshots, never secrets):
         `network.*` → Network; `node.registered`/`node.updated` → Node;
@@ -4878,11 +5537,15 @@ components:
         (`update.error`); `node.agent_updated` → Node plus
         `previous_version`.
         0.12.0 (server-level, `network_id` null): `user.role_changed` →
-        UserRoleChangedData; `role.created`, `role.updated` and
+        UserRoleChangedData; `server.update_requested` →
+        ServerUpdateRequestedData; `server.update_check_changed` →
+        ServerUpdateCheckChangedData; `role.created`, `role.updated` and
         `role.deleted` → RoleEventData; `user.totp_enabled` and
         `user.totp_disabled` → User plus `by` (`user:<email>`,
         `token:<id>` or `server`) and `via` (`account`, `admin` or
         `server`).
+        0.13.0: `access_request.*` → AccessRequestEventData (events of the
+        request's network).
     NodeRemovedReason:
       type: string
       enum: [deleted, left, expired, inactive, access_revoked, access_expired, user_deleted]
@@ -4928,6 +5591,9 @@ components:
             - $ref: "#/components/schemas/RelayLinkChangedData"
             - $ref: "#/components/schemas/UserRoleChangedData"
             - $ref: "#/components/schemas/RoleEventData"
+            - $ref: "#/components/schemas/ServerUpdateRequestedData"
+            - $ref: "#/components/schemas/ServerUpdateCheckChangedData"
+            - $ref: "#/components/schemas/AccessRequestEventData"
     UserRoleChangedData:
       description: "`user.role_changed` (0.12.0): the account with its new role."
       allOf:
@@ -5281,6 +5947,32 @@ components:
           maxItems: 64
           items: { type: integer, minimum: 1, maximum: 65535 }
         all_ports: { type: boolean }
+    AclAccessApprover:
+      type: object
+      required: [src, dst, ports, max_ttl]
+      additionalProperties: false
+      properties:
+        src:
+          type: array
+          minItems: 1
+          description: "Who may ask: `user:<email>`, `group:<name>` or `agent:<name>`."
+          items: { type: string }
+        dst:
+          type: array
+          minItems: 1
+          description: |
+            Targets as in `AccessCreate.target`. `tag:<tag>` also covers
+            `node:<name>` while that machine has the tag.
+          items: { type: string }
+        ports:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: { type: integer, minimum: 1, maximum: 65535 }
+        max_ttl:
+          allOf: [{ $ref: "#/components/schemas/Ttl" }]
+          description: The longest duration approved; at most 90d.
+      example: { src: ["agent:deploy-bot", "group:dbas"], dst: ["tag:staging"], ports: [22, 5432], max_ttl: 2h }
     AclTest:
       type: object
       required: [from, to, port, expect]
@@ -5322,7 +6014,7 @@ components:
         auto_approvers:
           type: object
           additionalProperties: false
-          description: 0.6.0, approves advertised routes without an admin, by `tag:` only.
+          description: 0.6.0, approves advertised routes without an admin, by `tag:` only; 0.13.0, also access requests.
           properties:
             routes:
               type: object
@@ -5332,6 +6024,14 @@ components:
               type: array
               description: "Tags whose nodes may advertise `0.0.0.0/0` (0.8.0: and `::/0`)."
               items: { type: string }
+            access:
+              type: array
+              description: |
+                0.13.0: access requests approved as soon as they are made
+                (`decided_by: auto:policy`). One single rule must cover the
+                whole request: who asks, the target, every port and the
+                duration.
+              items: { $ref: "#/components/schemas/AclAccessApprover" }
         tag_owners:
           type: object
           description: '`"tag:<tag>"` → who may put it on a machine they enroll by SSO (users, groups).'
@@ -5784,6 +6484,9 @@ components:
           type: array
           description: 0.12.0, all of them for an admin, none for role `user`.
           items: { $ref: "#/components/schemas/Permission" }
+        subject:
+          type: [string, "null"]
+          description: 0.13.0, `agent:<name>` for an agent token (then `admin` is false and `permissions` empty); null otherwise.
     LoginStart:
       type: object
       required: [redirect_uri, code_challenge]

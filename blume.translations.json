@@ -1,9 +1,9 @@
 {
   "files": {
     "docs/automate/api.mdx": {
-      "de": "12a4a18d9df83e2b",
-      "es": "12a4a18d9df83e2b",
-      "fr": "12a4a18d9df83e2b"
+      "de": "d97f6977bf09f3c1",
+      "es": "d97f6977bf09f3c1",
+      "fr": "d97f6977bf09f3c1"
     },
     "docs/automate/meta.ts": {
       "de": "f352b6fb4313f5b0",
@@ -11,9 +11,9 @@
       "fr": "f352b6fb4313f5b0"
     },
     "docs/automate/webhooks.mdx": {
-      "de": "ae5619c9d7dfffda",
-      "es": "ae5619c9d7dfffda",
-      "fr": "ae5619c9d7dfffda"
+      "de": "105a5653bb62cfcc",
+      "es": "105a5653bb62cfcc",
+      "fr": "105a5653bb62cfcc"
     },
     "docs/concepts.mdx": {
       "de": "438df1b2a0591a82",
@@ -24,6 +24,11 @@
       "de": "ba22dda3dd40312d",
       "es": "ba22dda3dd40312d",
       "fr": "ba22dda3dd40312d"
+    },
+    "docs/guides/ai-agents.mdx": {
+      "de": "9e956b6682fb8081",
+      "es": "9e956b6682fb8081",
+      "fr": "9e956b6682fb8081"
     },
     "docs/guides/dns.mdx": {
       "de": "1eaa010775b94bbe",
@@ -36,14 +41,14 @@
       "fr": "121320242c22319a"
     },
     "docs/guides/meta.ts": {
-      "de": "f95b6197aed64108",
-      "es": "f95b6197aed64108",
-      "fr": "f95b6197aed64108"
+      "de": "affed0a04913670b",
+      "es": "affed0a04913670b",
+      "fr": "affed0a04913670b"
     },
     "docs/guides/policy.mdx": {
-      "de": "37c5ed07bb583b51",
-      "es": "37c5ed07bb583b51",
-      "fr": "37c5ed07bb583b51"
+      "de": "4223b5cb69e8ae16",
+      "es": "4223b5cb69e8ae16",
+      "fr": "4223b5cb69e8ae16"
     },
     "docs/guides/site-to-site.mdx": {
       "de": "86c7f678871b849d",
@@ -61,9 +66,9 @@
       "fr": "246981c84547a2b6"
     },
     "docs/guides/temporary-access.mdx": {
-      "de": "4f2bb976b9c70671",
-      "es": "4f2bb976b9c70671",
-      "fr": "4f2bb976b9c70671"
+      "de": "ed899b32679d3895",
+      "es": "ed899b32679d3895",
+      "fr": "ed899b32679d3895"
     },
     "docs/guides/users.mdx": {
       "de": "3144449d6f37971d",
@@ -76,14 +81,14 @@
       "fr": "a852cfc78fa10cdf"
     },
     "docs/operate/backups.mdx": {
-      "de": "b4bd223c95cdbe4f",
-      "es": "b4bd223c95cdbe4f",
-      "fr": "b4bd223c95cdbe4f"
+      "de": "ff177d058a7efe4e",
+      "es": "ff177d058a7efe4e",
+      "fr": "ff177d058a7efe4e"
     },
     "docs/operate/control-server.mdx": {
-      "de": "c4634623d697f581",
-      "es": "c4634623d697f581",
-      "fr": "c4634623d697f581"
+      "de": "e761f3e9698fa17f",
+      "es": "e761f3e9698fa17f",
+      "fr": "e761f3e9698fa17f"
     },
     "docs/operate/high-availability.mdx": {
       "de": "05812eada3b0666b",
@@ -111,14 +116,14 @@
       "fr": "3946bbe1c8b0d697"
     },
     "docs/quickstart.mdx": {
-      "de": "723ed02619583494",
-      "es": "723ed02619583494",
-      "fr": "723ed02619583494"
+      "de": "8db5dff8ea72363f",
+      "es": "8db5dff8ea72363f",
+      "fr": "8db5dff8ea72363f"
     },
     "docs/reference/cli.mdx": {
-      "de": "a6521fbf86a3800c",
-      "es": "a6521fbf86a3800c",
-      "fr": "a6521fbf86a3800c"
+      "de": "43bef1361b605acd",
+      "es": "43bef1361b605acd",
+      "fr": "43bef1361b605acd"
     },
     "docs/reference/meta.ts": {
       "de": "644b63a111d27ae6",

@@ -50,7 +50,7 @@ toutes se joindre, donc les règles entre elles n'ont aucun effet. Pour changer,
 | `members` | Qui peut ajouter ses propres machines avec l'[authentification unique (SSO)](/guides/sso). |
 | `tag_owners` | Les tags qui existent, et qui peut mettre chacun d'eux sur une machine ajoutée avec l'authentification unique (SSO). |
 | `hosts` | Des noms pour des adresses situées derrière un [routeur de sous-réseau](/guides/subnet-routers). |
-| `auto_approvers` | Les tags dont les machines peuvent proposer des routes ou être des nœuds de sortie sans approbation. |
+| `auto_approvers` | Les tags dont les machines peuvent proposer des routes ou être des nœuds de sortie sans approbation, et [demandes approuvées aussitôt](#approve-requests-at-once). |
 | `rules` | Ce qui est autorisé. |
 | `tests` | Ce qui doit être vrai pour que la politique soit enregistrée. |
 
@@ -107,6 +107,21 @@ Chaque modification crée une nouvelle version :
 relnet acl versions
 relnet acl rollback 3
 ```
+
+## Approuver des demandes aussitôt [#approve-requests-at-once]
+
+Certaines [demandes d'accès](/guides/temporary-access#ask-for-access) n'ont pas besoin d'une personne. Ici, `agent:helper` et les
+développeurs obtiennent aussitôt le port 5432 des machines de staging, pour une heure au maximum :
+
+```jsonc
+"auto_approvers": {
+  "access": [
+    {"src": ["agent:helper", "group:dev"], "dst": ["tag:staging"], "ports": [5432], "max_ttl": "1h"}
+  ]
+}
+```
+
+Une seule entrée doit couvrir toute la demande : qui demande, la cible, tous les ports et la durée. Sinon, une personne décide.
 
 ## Garder la politique dans Git [#keep-the-policy-in-git]
 

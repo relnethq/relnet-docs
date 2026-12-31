@@ -67,6 +67,10 @@ wurde, und mit 75 nach einem Update.
 | `relnet acl versions` | Listet ihre Versionen auf |
 | `relnet acl rollback <version>` | Kehrt zu einer davon zurück |
 | `relnet access create\|list\|revoke` | Verwaltet temporäre Zugriffe |
+| `relnet access request` | Fordert mit einem Agent-Token Zugriff an |
+| `relnet access requests` | Listet die Anfragen auf |
+| `relnet access approve\|deny <id>` | Entscheidet über eine |
+| `relnet mcp` | Startet den MCP-Server für [KI-Agenten](/guides/ai-agents) |
 | `relnet access check` | Sagt, ob eine Verbindung erlaubt ist und warum |
 
 ## Routen und DNS [#routes-and-dns]
@@ -99,6 +103,7 @@ wurde, und mit 75 nach einem Update.
 | Befehl | Was er macht |
 |---|---|
 | `relnet control` | Führt den Control-Server aus |
+| `relnet control backup\|restore` | [Kopiert die Datenbank und ihren Schlüssel](/operate/backups) in eine Datei oder stellt sie wieder her |
 | `relnet control migrate` | Kopiert die Datenbank zwischen SQLite und PostgreSQL |
 | `relnet control setup-url` | Gibt einen neuen Link aus, um das erste Konto zu erstellen |
 | `relnet control reset-password\|reset-2fa <email>` | [Stellt ein Konto wieder her](/operate/recovery) |

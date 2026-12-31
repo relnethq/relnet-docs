@@ -51,6 +51,17 @@ Dans un réseau `open`, cela n'a aucun effet, car ces machines peuvent déjà se
 | `-ports` | De 1 à 64 ports, séparés par des virgules. TCP et UDP |
 | `-ttl` | Durée de l'accès : 1 heure par défaut, 90 jours au maximum |
 
+## Demander un accès [#ask-for-access]
+
+Qui ne peut pas donner d'accès peut en demander un. Les personnes le font dans **My access**, dans le panneau. Les logiciels utilisent un jeton d'agent :
+
+```sh
+RELNET_API_TOKEN=$(cat ~/.relnet-agent-token) relnet access request -target node:db1 -ports 5432 -ttl 2h -reason "Check the orders migration"
+```
+
+Une personne autorisée à donner des accès approuve ou refuse la demande. Voir [Agents IA](/guides/ai-agents), qui explique aussi
+comment décider.
+
 ## Voir et arrêter les accès [#see-and-end-accesses]
 
 ```sh
