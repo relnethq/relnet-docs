@@ -9,8 +9,8 @@ sidebar:
 Necesitas:
 
 - un servidor Linux con systemd, `amd64` o `arm64`;
-- un dominio que apunte a él, como `relnet.example.com`;
-- los puertos `80/tcp`, `443/tcp` y `3478/udp` abiertos en el servidor;
+- un dominio que apunte a él, como `relnet.example.com`, o solo su dirección IPv4 pública;
+- los puertos `80/tcp`, `443/tcp` y `3478/udp` abiertos en el servidor (sin dominio, `7070/tcp` y `3478/udp`);
 - dos máquinas que conectar, con Linux o macOS.
 
 ## Ponlo en marcha [#set-it-up]
@@ -20,13 +20,35 @@ Necesitas:
 
 En el servidor, ejecuta:
 
+<Tabs>
+<Tab title="Con dominio">
+
 ```sh
 curl -fsSL https://relnet.dev/install | sh
 ```
 
 Te pide el dominio, obtiene un certificado de Let's Encrypt y muestra un enlace.
 
-Si no tienes dominio, o usas tu propio proxy inverso o certificado, consulta [Instalar el servidor de control](/operate/control-server).
+</Tab>
+<Tab title="Sin dominio">
+
+Usa la dirección IP de tu servidor:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --tls none --domain 203.0.113.10 --port 7070 --yes
+```
+
+Muestra un enlace al panel, en `http://203.0.113.10:7070`.
+
+:::danger
+Nada va cifrado: las contraseñas, las claves y los tokens se pueden leer por el camino, y quien pueda alterar ese tráfico
+controla la red. Úsalo para pruebas o dentro de una red privada.
+:::
+
+</Tab>
+</Tabs>
+
+Si usas tu propio proxy inverso o certificado, consulta [Instalar el servidor de control](/operate/control-server).
 
 </Step>
 <Step title="Crea tu cuenta y tu red">
@@ -47,6 +69,8 @@ comando en la máquina y pega la clave cuando te la pida:
 ```sh
 curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
 ```
+
+Sin dominio, el comando es distinto e incluye `--insecure-http`. Cópialo tal como lo muestra el panel.
 
 Haz lo mismo en la segunda máquina, con otra clave y otro nombre.
 

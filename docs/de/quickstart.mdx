@@ -9,8 +9,8 @@ sidebar:
 Du brauchst:
 
 - einen Linux-Server mit systemd, `amd64` oder `arm64`;
-- eine Domain, die auf ihn zeigt, zum Beispiel `relnet.example.com`;
-- die offenen Ports `80/tcp`, `443/tcp` und `3478/udp` auf dem Server;
+- eine Domain, die auf ihn zeigt, zum Beispiel `relnet.example.com`, oder nur seine öffentliche IPv4-Adresse;
+- die offenen Ports `80/tcp`, `443/tcp` und `3478/udp` auf dem Server (ohne Domain `7070/tcp` und `3478/udp`);
 - zwei Maschinen mit Linux oder macOS, die du verbinden willst.
 
 ## Einrichten [#set-it-up]
@@ -20,13 +20,35 @@ Du brauchst:
 
 Führe auf dem Server diesen Befehl aus:
 
+<Tabs>
+<Tab title="Mit Domain">
+
 ```sh
 curl -fsSL https://relnet.dev/install | sh
 ```
 
 Das Skript fragt nach der Domain, holt ein Zertifikat von Let's Encrypt und gibt einen Link aus.
 
-Wenn du keine Domain hast oder einen eigenen Reverse-Proxy oder ein eigenes Zertifikat verwendest, lies [Control-Server installieren](/operate/control-server).
+</Tab>
+<Tab title="Ohne Domain">
+
+Verwende die IP-Adresse deines Servers:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --tls none --domain 203.0.113.10 --port 7070 --yes
+```
+
+Das Skript gibt einen Link zum Panel unter `http://203.0.113.10:7070` aus.
+
+:::danger
+Nichts ist verschlüsselt: Passwörter, Schlüssel und Tokens können unterwegs mitgelesen werden, und wer diesen Verkehr
+verändern kann, kontrolliert das Netzwerk. Verwende es für Tests oder in einem privaten Netzwerk.
+:::
+
+</Tab>
+</Tabs>
+
+Wenn du einen eigenen Reverse-Proxy oder ein eigenes Zertifikat verwendest, lies [Control-Server installieren](/operate/control-server).
 
 </Step>
 <Step title="Konto und Netzwerk anlegen">
@@ -47,6 +69,8 @@ Befehl auf der Maschine aus und füge den Schlüssel ein, wenn du danach gefragt
 ```sh
 curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
 ```
+
+Ohne Domain sieht der Befehl anders aus und enthält `--insecure-http`. Kopiere ihn so, wie das Panel ihn anzeigt.
 
 Mach dasselbe auf der zweiten Maschine, mit einem anderen Schlüssel und einem anderen Namen.
 

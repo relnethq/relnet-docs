@@ -10,8 +10,8 @@ sidebar:
 You need:
 
 - a Linux server with systemd, `amd64` or `arm64`;
-- a domain that points to it, such as `relnet.example.com`;
-- ports `80/tcp`, `443/tcp` and `3478/udp` open on it;
+- a domain that points to it, such as `relnet.example.com`, or only its public IPv4 address;
+- ports `80/tcp`, `443/tcp` and `3478/udp` open on it (without a domain, `7070/tcp` and `3478/udp`);
 - two machines to connect, with Linux or macOS.
 
 ## Set it up
@@ -21,13 +21,35 @@ You need:
 
 On the server, run:
 
+<Tabs>
+<Tab title="With a domain">
+
 ```sh
 curl -fsSL https://relnet.dev/install | sh
 ```
 
 It asks for the domain, gets a certificate from Let's Encrypt and prints a link.
 
-If you have no domain, or use your own reverse proxy or certificate, see [Install the control server](/operate/control-server).
+</Tab>
+<Tab title="Without a domain">
+
+Use the IP address of your server:
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --tls none --domain 203.0.113.10 --port 7070 --yes
+```
+
+It prints a link to the panel, at `http://203.0.113.10:7070`.
+
+:::danger
+Nothing is encrypted: passwords, keys and tokens can be read on the way, and whoever can change that traffic controls
+the network. Use it for tests or inside a private network.
+:::
+
+</Tab>
+</Tabs>
+
+If you use your own reverse proxy or certificate, see [Install the control server](/operate/control-server).
 
 </Step>
 <Step title="Create your account and your network">
@@ -48,6 +70,8 @@ command on the machine and paste the key when it asks:
 ```sh
 curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
 ```
+
+Without a domain, the command is different and includes `--insecure-http`. Copy it as the panel shows it.
 
 Do the same on the second machine, with another key and another name.
 

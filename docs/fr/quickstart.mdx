@@ -9,8 +9,8 @@ sidebar:
 Il vous faut :
 
 - un serveur Linux avec systemd, `amd64` ou `arm64` ;
-- un domaine qui pointe vers ce serveur, par exemple `relnet.example.com` ;
-- les ports `80/tcp`, `443/tcp` et `3478/udp` ouverts sur ce serveur ;
+- un domaine qui pointe vers ce serveur, par exemple `relnet.example.com`, ou seulement son adresse IPv4 publique ;
+- les ports `80/tcp`, `443/tcp` et `3478/udp` ouverts sur ce serveur (sans domaine, `7070/tcp` et `3478/udp`) ;
 - deux machines à connecter, sous Linux ou macOS.
 
 ## Mise en place [#set-it-up]
@@ -20,13 +20,35 @@ Il vous faut :
 
 Sur le serveur, exécutez :
 
+<Tabs>
+<Tab title="Avec un domaine">
+
 ```sh
 curl -fsSL https://relnet.dev/install | sh
 ```
 
 Le script demande le domaine, obtient un certificat auprès de Let's Encrypt et affiche un lien.
 
-Si vous n'avez pas de domaine, ou si vous utilisez votre propre reverse proxy ou votre propre certificat, consultez [Installer le serveur de contrôle](/operate/control-server).
+</Tab>
+<Tab title="Sans domaine">
+
+Utilisez l'adresse IP de votre serveur :
+
+```sh
+curl -fsSL https://relnet.dev/install | sh -s -- --tls none --domain 203.0.113.10 --port 7070 --yes
+```
+
+Le script affiche un lien vers le panneau, à l'adresse `http://203.0.113.10:7070`.
+
+:::danger
+Rien n'est chiffré : les mots de passe, les clés et les jetons peuvent être lus en chemin, et quiconque peut modifier ce
+trafic contrôle le réseau. Utilisez cette option pour des tests ou dans un réseau privé.
+:::
+
+</Tab>
+</Tabs>
+
+Si vous utilisez votre propre reverse proxy ou votre propre certificat, consultez [Installer le serveur de contrôle](/operate/control-server).
 
 </Step>
 <Step title="Créer votre compte et votre réseau">
@@ -47,6 +69,8 @@ commande sur la machine et collez la clé quand elle vous est demandée :
 ```sh
 curl -fsSL https://relnet.example.com/install.sh | sudo sh -s -- --ask-key --name app1
 ```
+
+Sans domaine, la commande est différente et contient `--insecure-http`. Copiez-la telle que le panneau l'affiche.
 
 Faites de même sur la deuxième machine, avec une autre clé et un autre nom.
 
